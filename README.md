@@ -101,7 +101,7 @@ After an online visit has prepared the app for offline use, you can reopen it to
 
 The repository includes a GitHub Actions workflow that builds the app for `https://chococappucino.github.io/elevatorfinder/`. Enable **Settings → Pages → Build and deployment → Source: GitHub Actions** once in GitHub. Pushes to `main` then publish the site automatically.
 
-GitHub Pages serves static files and cannot run the private API code in `server/`. Until a separate backend is accessible, the Pages build labels itself as a visual preview and disables live searches. The fictional route demo remains available. The workflow can set `VITE_API_BASE_URL` to a public backend origin to enable live route, station, and elevator searches; that backend must allow requests from `https://chococappucino.github.io`.
+GitHub Pages serves static files and cannot run the private API code in `server/`. The GitHub Actions workflow builds the frontend with `VITE_API_BASE_URL` pointing to the separate public backend, which allows requests from `https://chococappucino.github.io`. Live route, station, and elevator searches use that backend. The fictional route demo remains available without a search.
 
 Keep Kakao REST, Seoul, and optional KRIC keys in the backend's private settings. The Kakao JavaScript map key is browser-visible by design; restrict it to the GitHub Pages domain in Kakao Developers.
 
