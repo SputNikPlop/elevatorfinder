@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const workerTemplate = new URL("./serviceWorker.js", import.meta.url);
@@ -21,6 +21,8 @@ export function appShell() {
       base = config.base;
     },
     async writeBundle({ dir }, bundle) {
+      // This entry is intentionally outside the offline shell for devices stuck on an older cached homepage.
+      await copyFile(join(dir, "index.html"), join(dir, "app.html"));
       const assets = Object.keys(bundle).filter((file) => /\.(?:js|css)$/.test(file));
       const files = [...publicShell, ...assets].sort();
       const source = await readFile(workerTemplate, "utf8");
