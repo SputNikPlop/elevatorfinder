@@ -1,11 +1,11 @@
 import { Fragment, useEffect, useId, useRef, useState } from "react";
-import { findElevatorMovement, findPlace, findTransitRoutes, findTransferMovement } from "./api/routeApi.js";
+import { findElevatorMovement, findPlace, findSuggestions, findTransitRoutes, findTransferMovement } from "./api/routeApi.js";
 import { selectDirectionalElevators } from "./elevatorDirection.js";
 import { isGroundExitFacility } from "./elevatorPresentation.js";
 import { useLanguage } from "./i18n/LanguageProvider.jsx";
 import { suggestionName } from "./i18n/messages.js";
 import { elevatorStops, minutes, normalizeStationName, routeTransfers, stopKey, subwayLine, transferKey } from "./routeModel.js";
-import { chooseStationTrip, groundElevators } from "./stationTripModel.js";
+import { chooseStationTrip, groundElevators, resolveStationQuery } from "./stationTripModel.js";
 import FacilityRow from "./FacilityRow.jsx";
 import SuggestionInput from "./SuggestionInput.jsx";
 
@@ -199,9 +199,9 @@ export default function StationTrip({ online }) {
   async function search(event) {
     event.preventDefault();
     if (!online || requestRef.current) return;
-    const from = normalizeStationName(fromSelected?.name || fromInput);
-    const to = normalizeStationName(toSelected?.name || toInput);
-    if (!from || !to || from === to) { setError("stationTrip.invalidPair"); return; }
+    const rawFrom = normalizeStationName(fromSelected?.name || fromInput);
+    const rawTo = normalizeStationName(toSelected?.name || toInput);
+    if (!rawFrom || !rawTo || rawFrom === rawTo) { setError("stationTrip.invalidPair"); return; }
     const request = new AbortController();
     const { signal } = request;
     requestRef.current = request;
@@ -209,6 +209,13 @@ export default function StationTrip({ online }) {
     setTrip(null);
     setBusy(true);
     try {
+      const [fromSuggestions, toSuggestions] = await Promise.all([
+        fromSelected ? [fromSelected] : findSuggestions(rawFrom, "station", signal).catch(() => []),
+        toSelected ? [toSelected] : findSuggestions(rawTo, "station", signal).catch(() => []),
+      ]);
+      const from = resolveStationQuery(rawFrom, fromSuggestions);
+      const to = resolveStationQuery(rawTo, toSuggestions);
+      if (from === to) { setError("stationTrip.invalidPair"); return; }
       const [start, end] = await Promise.all([findPlace(`${from}역`, signal), findPlace(`${to}역`, signal)]);
       const found = await findTransitRoutes(start, end, signal);
       const route = chooseStationTrip(found, from, to);

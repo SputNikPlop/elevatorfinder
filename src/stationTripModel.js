@@ -16,6 +16,13 @@ export function chooseStationTrip(routes, origin, destination) {
   }).sort((a, b) => (Number(a.totalTime) || Infinity) - (Number(b.totalTime) || Infinity))[0] || null;
 }
 
+export function resolveStationQuery(input, suggestions) {
+  const normalized = normalizeStationName(input);
+  const matches = (suggestions || []).filter((suggestion) => suggestion?.name);
+  const exact = matches.find((suggestion) => normalizeStationName(suggestion.name) === normalized);
+  return normalizeStationName(exact?.name || (matches.length === 1 ? matches[0].name : input));
+}
+
 export function groundElevators(result) {
   return (result?.facilities || []).filter(isGroundExitFacility);
 }
