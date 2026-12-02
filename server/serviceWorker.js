@@ -5,15 +5,19 @@ const shellPaths = new Set(SHELL_PATHS);
 
 self.addEventListener("install", (event) => {
   const requests = SHELL_PATHS.map((path) => new Request(path, { cache: "reload" }));
-  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(requests)));
+  event.waitUntil(caches.open(cacheName)
+    .then((cache) => cache.addAll(requests))
+    .then(() => self.skipWaiting()));
 });
 
-// Wait for the previous version's windows to close before replacing their assets.
 self.addEventListener("activate", (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(
-    keys.filter((key) => key.startsWith(cachePrefix) && key !== cacheName)
-      .map((key) => caches.delete(key)),
-  )));
+  event.waitUntil(Promise.all([
+    caches.keys().then((keys) => Promise.all(
+      keys.filter((key) => key.startsWith(cachePrefix) && key !== cacheName)
+        .map((key) => caches.delete(key)),
+    )),
+    self.clients.claim(),
+  ]));
 });
 
 self.addEventListener("fetch", (event) => {

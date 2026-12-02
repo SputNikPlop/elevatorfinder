@@ -530,6 +530,7 @@ function App() {
 createRoot(document.getElementById("root")).render(<LanguageProvider><App /></LanguageProvider>);
 
 if (import.meta.env.PROD && window.isSecureContext && "serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("controllerchange", () => window.location.reload());
   window.addEventListener("load", () => {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: "none" }).catch((error) => {
       console.warn("ElevatorFinder could not prepare offline access.", error);
