@@ -24,6 +24,7 @@ export default {
   "stationTrip.back": "← 역 검색으로 돌아가기",
   "stationTrip.savedStations": "저장한 역",
   "stationTrip.saveStation": "☆ 역 저장",
+  "stationTrip.saveStationNamed": "{station} 저장",
   "stationTrip.stationSaved": "★ 저장됨",
   "stationTrip.useFrom": "출발",
   "stationTrip.useTo": "도착",

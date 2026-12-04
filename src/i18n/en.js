@@ -24,6 +24,7 @@ export default {
   "stationTrip.back": "← Back to station search",
   "stationTrip.savedStations": "Saved stations",
   "stationTrip.saveStation": "☆ Save station",
+  "stationTrip.saveStationNamed": "Save {station}",
   "stationTrip.stationSaved": "★ Saved",
   "stationTrip.useFrom": "From",
   "stationTrip.useTo": "To",

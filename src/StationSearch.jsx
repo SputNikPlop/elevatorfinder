@@ -44,9 +44,10 @@ export default function StationSearch({ online }) {
     try { localStorage.setItem(savedStationsKey, JSON.stringify(next)); } catch { /* Private browsing can disable storage. */ }
   }
 
-  function saveStation() {
+  function toggleStation() {
     const station = searched?.name;
-    if (!station || savedStations.includes(station)) return;
+    if (!station) return;
+    if (savedStations.includes(station)) { updateSavedStations(savedStations.filter((item) => item !== station)); return; }
     updateSavedStations([station, ...savedStations].slice(0, 20));
   }
 
@@ -115,16 +116,15 @@ export default function StationSearch({ online }) {
       <h2>{t("stationTrip.savedStations")}</h2>
       <ul>{savedStations.map((station) => <li key={station}>
         <button type="button" className="trip-saved-open" disabled={busy || !online} onClick={() => { setSelectedStation(null); setQuery(`${station}역`); search(null, station); }}>{t("station.title", { station })}</button>
-        <button type="button" className="trip-saved-remove" aria-label={t("stationTrip.removeStation", { station: t("station.title", { station }) })} onClick={() => updateSavedStations(savedStations.filter((item) => item !== station))}>×</button>
+        <button type="button" className="station-favorite-star" aria-pressed="true" aria-label={t("stationTrip.removeStation", { station: t("station.title", { station }) })} onClick={() => updateSavedStations(savedStations.filter((item) => item !== station))}>★</button>
       </li>)}</ul>
     </section>}
     {error && online && <div className="error-box" role="alert">{t(error)}</div>}
     {result && online && <div className="station-results" aria-live="polite">
       <div className="station-results-heading">
-        <div><span className="section-kicker">{t("station.searchMode")}</span><h2>{language === "en" && searched.englishName || t("station.title", { station: searched.name })}</h2></div>
+        <div><span className="section-kicker">{t("station.searchMode")}</span><div className="station-title-row"><h2>{language === "en" && searched.englishName || t("station.title", { station: searched.name })}</h2><button type="button" className="station-favorite-star" aria-pressed={savedStations.includes(searched.name)} aria-label={savedStations.includes(searched.name) ? t("stationTrip.removeStation", { station: t("station.title", { station: searched.name }) }) : t("stationTrip.saveStationNamed", { station: t("station.title", { station: searched.name }) })} onClick={toggleStation}>{savedStations.includes(searched.name) ? "★" : "☆"}</button></div></div>
         <span>{t("station.facilityCount", { count: facilities.length })}</span>
       </div>
-      <button type="button" className="station-save-button" onClick={saveStation} disabled={savedStations.includes(searched.name)}>{savedStations.includes(searched.name) ? t("stationTrip.stationSaved") : t("stationTrip.saveStation")}</button>
       {facilities.length > 0 ? <>
         <p className="station-results-help">{t("station.directionsHelp")}</p>
         {groupByLine(platform).map(([line, items]) => <section className="station-line" key={line} aria-label={t(line ? "line.title" : "line.unknown", { line })}>

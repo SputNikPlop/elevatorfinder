@@ -546,9 +546,10 @@ footer { padding: 1rem var(--gutter); color: var(--muted); font-size: .8125rem; 
 .trip-saved-open span { color: var(--accent); padding-inline: .3rem; }
 .trip-saved-remove { min-inline-size: 2.8rem; font-size: 1.4rem; color: var(--muted) !important; }
 .trip-saved button:disabled { opacity: .55; cursor: default; }
-.station-save-button, .trip-back { border: 1px solid var(--accent); border-radius: .65rem; background: var(--surface); color: var(--accent); padding: .55rem .75rem; font-weight: 800; cursor: pointer; }
-.station-save-button { margin-block: .65rem; }
-.station-save-button:disabled { border-color: var(--line); color: var(--muted); cursor: default; }
+.station-title-row { display: flex; align-items: center; gap: .4rem; }
+.station-favorite-star { display: grid; place-items: center; flex: none; inline-size: 2.75rem; block-size: 2.75rem; border: 0; border-radius: 50%; background: transparent; color: var(--accent) !important; font-size: 1.7rem; line-height: 1; cursor: pointer; }
+.station-favorite-star:hover, .station-favorite-star:focus-visible { background: var(--soft-green); }
+.trip-back { border: 1px solid var(--accent); border-radius: .65rem; background: var(--surface); color: var(--accent); padding: .55rem .75rem; font-weight: 800; cursor: pointer; }
 .trip-back { margin-block-end: .6rem; }
 .station-trip-page .station-trip-results { margin-block-start: 0; }
 .station-trip-results { margin-block-start: 1.5rem; }
