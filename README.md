@@ -24,7 +24,7 @@ Search for a station or a trip between two places, and ElevatorFinder shows:
 - ↕️ Elevator operating status and ground-level exit names
 - 🔄 Transfer-station guidance for the arriving and departing lines when a route changes lines
 - 📝 A station-to-station guide with street-level elevator options and service status, transfer steps, and visual station maps for the 혜화역 → 성수역 example
-- ⭐ Favorite destinations for quick access
+- ⭐ Favorite destinations and stations, plus recent station-to-station trips
 
 The goal is simple:
 
@@ -33,6 +33,8 @@ The goal is simple:
 ## 🧪 Current Prototype
 
 ElevatorFinder is a React webapp focused on the **Seoul subway system**. It uses Kakao for place and transit searches and Seoul Metro's elevator records for station equipment. A clearly labeled fictional route preview is available without API keys.
+
+For the dated progress record and what remains to verify, see [PROJECT_UPDATES.md](PROJECT_UPDATES.md).
 
 ### 2026-11-18 update
 
