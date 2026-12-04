@@ -13,11 +13,19 @@ const initialFrom = "혜화역";
 const initialTo = "성수역";
 const unavailable = { status: "unavailable", facilities: [], paths: [] };
 const savedPairsKey = "naeriljari-station-pairs-v1";
+const savedStationsKey = "naeriljari-saved-stations-v1";
 
 function readSavedPairs() {
   try {
     const pairs = JSON.parse(localStorage.getItem(savedPairsKey) || "[]");
     return Array.isArray(pairs) ? pairs.filter((pair) => typeof pair?.from === "string" && typeof pair?.to === "string") : [];
+  } catch { return []; }
+}
+
+function readSavedStations() {
+  try {
+    const stations = JSON.parse(localStorage.getItem(savedStationsKey) || "[]");
+    return Array.isArray(stations) ? stations.filter((station) => typeof station === "string" && station.trim()) : [];
   } catch { return []; }
 }
 const stationMaps = {
@@ -100,14 +108,13 @@ function PlatformLocations({ station, line, result, nextStation, previousStation
   const shown = arrivingTransfer ? facilities : selected.facilities;
   return <div className="trip-platform">
     <h4>{t("stationTrip.platformAt", { station: stationTitle(station, t), line })}</h4>
-    {arrivingTransfer && <p className="trip-caution">{t("stationTrip.arrivalUnverified")}</p>}
     {selected?.status === "unverified" && <p className="trip-caution">{t("stationTrip.directionUnverified")}</p>}
     {shown.length ? shown.map((facility, index) => <FacilityRow facility={facility} key={`${facility.location}-${index}`} />)
       : selected?.status !== "unverified" && <p className="trip-caution">{t("stationTrip.platformUnknown")}</p>}
   </div>;
 }
 
-function TransferGuide({ transfer, elevatorData, groundData, movement }) {
+function TransferGuide({ transfer, elevatorData, movement }) {
   const { t } = useLanguage();
   const arriving = elevatorData[stopKey(transfer.station, transfer.fromLine)];
   const departing = elevatorData[stopKey(transfer.station, transfer.toLine)];
@@ -116,16 +123,14 @@ function TransferGuide({ transfer, elevatorData, groundData, movement }) {
     <span className="trip-step-type">{t("transfer.title")}</span>
     <h3>{t("stationTrip.transferAt", { station: stationTitle(transfer.station, t), from: transfer.fromLine, to: transfer.toLine })}</h3>
     <SignCue label={t("stationTrip.signTransfer", { line: transfer.toLine })} detail={t("stationTrip.signDirection", { station: stationTitle(transfer.nextStation, t) })} />
-    <p>{t("stationTrip.transferIntro", { from: transfer.fromLine, to: transfer.toLine, direction: stationTitle(transfer.nextStation, t) })}</p>
     <div className="trip-map-pair"><StationMap station={transfer.station} line={transfer.fromLine} /><StationMap station={transfer.station} line={transfer.toLine} /></div>
     <PlatformLocations station={transfer.station} line={transfer.fromLine} result={arriving} arrivingTransfer />
     {paths.length ? <div className="trip-transfer-path">
       <strong>{t("transfer.details")}</strong>
       {paths.map((path, index) => <div key={index}><small>{path.from} → {path.to}</small><ol>{path.steps.map((step, stepIndex) => <li key={stepIndex}>{step}</li>)}</ol></div>)}
       <small>{t("transfer.source")}</small>
-    </div> : <p className="trip-caution">{t("stationTrip.transferUnverified")}</p>}
+    </div> : null}
     <PlatformLocations station={transfer.station} line={transfer.toLine} result={departing} nextStation={transfer.nextStation} />
-    <GroundLocations station={transfer.station} result={groundData[transfer.station]} />
   </li>;
 }
 
@@ -169,7 +174,7 @@ function TripGuide({ trip }) {
             </div>
             {stops.length > 1 && <details className="trip-stops"><summary>{t("stationTrip.showStops", { count: stops.length })}</summary><ol>{stops.map((stop, stopIndex) => <li key={`${stop}-${stopIndex}`}>{stationTitle(stop, t)}</li>)}</ol></details>}
           </li>
-          {transfer && <TransferGuide transfer={transfer} elevatorData={elevatorData} groundData={groundData} movement={transferData[transferKey(transfer)]} />}
+          {transfer && <TransferGuide transfer={transfer} elevatorData={elevatorData} movement={transferData[transferKey(transfer)]} />}
         </Fragment>;
       })}
       <li className="trip-step">
@@ -177,8 +182,7 @@ function TripGuide({ trip }) {
         <h3>{t("stationTrip.arriveAt", { station: stationTitle(to, t) })}</h3>
         <SignCue label={t("stationTrip.signExit")} />
         <StationMap station={to} line={lastLine} />
-        <PlatformLocations station={to} line={lastLine} result={elevatorData[stopKey(to, lastLine)]} previousStation={last.stops?.at(-2)} />
-        <p>{t("stationTrip.exitSigns")}</p>
+        <p>{t("stationTrip.arrivalNextStep")}</p>
         <GroundLocations station={to} result={groundData[to]} />
       </li>
     </ol>
@@ -198,8 +202,10 @@ export default function StationTrip({ online }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [savedPairs, setSavedPairs] = useState([]);
+  const [savedStations, setSavedStations] = useState([]);
 
   useEffect(() => setSavedPairs(readSavedPairs()), []);
+  useEffect(() => setSavedStations(readSavedStations()), []);
 
   function updateSavedPairs(next) {
     setSavedPairs(next);
@@ -210,6 +216,17 @@ export default function StationTrip({ online }) {
     if (!trip) return;
     const pair = { from: trip.from, to: trip.to };
     updateSavedPairs([pair, ...savedPairs.filter((item) => item.from !== pair.from || item.to !== pair.to)].slice(0, 12));
+  }
+
+  function updateSavedStations(next) {
+    setSavedStations(next);
+    try { localStorage.setItem(savedStationsKey, JSON.stringify(next)); } catch { /* Private browsing can disable storage. */ }
+  }
+
+  function saveStation(value) {
+    const station = normalizeStationName(value);
+    if (!station || savedStations.includes(station)) return;
+    updateSavedStations([station, ...savedStations].slice(0, 20));
   }
 
   useEffect(() => () => requestRef.current?.abort(), []);
@@ -246,14 +263,13 @@ export default function StationTrip({ online }) {
       const route = chooseStationTrip(found, from, to);
       if (!route) { setError("stationTrip.noSubway"); return; }
       const stops = elevatorStops(route);
-      const stationNames = [...new Set(stops.map((stop) => stop.name))];
       const transfers = routeTransfers(route);
       const [lineEntries, groundEntries, transferEntries] = await Promise.all([
         Promise.all(stops.map(async (stop) => {
           try { return [stopKey(stop.name, stop.line), await findElevatorMovement(stop.name, stop.line, signal)]; }
           catch { return [stopKey(stop.name, stop.line), unavailable]; }
         })),
-        Promise.all(stationNames.map(async (name) => {
+        Promise.all([...new Set([from, to])].map(async (name) => {
           try { return [name, await findElevatorMovement(name, "", signal)]; }
           catch { return [name, unavailable]; }
         })),
@@ -279,12 +295,21 @@ export default function StationTrip({ online }) {
       <h1>{t("stationTrip.tab")}</h1>
       <p>{t("stationTrip.intro")}</p>
       <div className="station-trip-inputs">
-        <div><label htmlFor="trip-from">{t("stationTrip.from")}</label><SuggestionInput id="trip-from" type="station" value={fromSelected ? suggestionName(fromSelected, language) : fromInput} onChange={(value) => { setFromSelected(null); setFromInput(value); }} onSelect={(station) => { setFromSelected(station); setFromInput(station.name); }} enabled={online && !fromSelected} placeholder={t("stationTrip.stationPlaceholder")} enterKeyHint="next" /></div>
-        <div><label htmlFor="trip-to">{t("stationTrip.to")}</label><SuggestionInput id="trip-to" type="station" value={toSelected ? suggestionName(toSelected, language) : toInput} onChange={(value) => { setToSelected(null); setToInput(value); }} onSelect={(station) => { setToSelected(station); setToInput(station.name); }} enabled={online && !toSelected} placeholder={t("stationTrip.stationPlaceholder")} enterKeyHint="search" /></div>
+        <div><div className="trip-field-heading"><label htmlFor="trip-from">{t("stationTrip.from")}</label><button type="button" disabled={!normalizeStationName(fromSelected?.name || fromInput) || savedStations.includes(normalizeStationName(fromSelected?.name || fromInput))} onClick={() => saveStation(fromSelected?.name || fromInput)}>{savedStations.includes(normalizeStationName(fromSelected?.name || fromInput)) ? t("stationTrip.stationSaved") : t("stationTrip.saveStation")}</button></div><SuggestionInput id="trip-from" type="station" value={fromSelected ? suggestionName(fromSelected, language) : fromInput} onChange={(value) => { setFromSelected(null); setFromInput(value); }} onSelect={(station) => { setFromSelected(station); setFromInput(station.name); }} enabled={online && !fromSelected} placeholder={t("stationTrip.stationPlaceholder")} enterKeyHint="next" /></div>
+        <div><div className="trip-field-heading"><label htmlFor="trip-to">{t("stationTrip.to")}</label><button type="button" disabled={!normalizeStationName(toSelected?.name || toInput) || savedStations.includes(normalizeStationName(toSelected?.name || toInput))} onClick={() => saveStation(toSelected?.name || toInput)}>{savedStations.includes(normalizeStationName(toSelected?.name || toInput)) ? t("stationTrip.stationSaved") : t("stationTrip.saveStation")}</button></div><SuggestionInput id="trip-to" type="station" value={toSelected ? suggestionName(toSelected, language) : toInput} onChange={(value) => { setToSelected(null); setToInput(value); }} onSelect={(station) => { setToSelected(station); setToInput(station.name); }} enabled={online && !toSelected} placeholder={t("stationTrip.stationPlaceholder")} enterKeyHint="search" /></div>
       </div>
       <button className="search-button" type="submit" disabled={busy || !online}>{t(busy ? "stationTrip.searching" : "stationTrip.search")}</button>
       <small>{t("stationTrip.example")}</small>
     </form>
+    {savedStations.length > 0 && <section className="trip-saved" aria-label={t("stationTrip.savedStations")}>
+      <h2>{t("stationTrip.savedStations")}</h2>
+      <ul>{savedStations.map((station) => <li key={station}>
+        <strong className="trip-saved-name">{stationTitle(station, t)}</strong>
+        <button type="button" className="trip-saved-place" onClick={() => { setFromSelected(null); setFromInput(`${station}역`); }}>{t("stationTrip.useFrom")}</button>
+        <button type="button" className="trip-saved-place" onClick={() => { setToSelected(null); setToInput(`${station}역`); }}>{t("stationTrip.useTo")}</button>
+        <button type="button" className="trip-saved-remove" aria-label={t("stationTrip.removeStation", { station: stationTitle(station, t) })} onClick={() => updateSavedStations(savedStations.filter((item) => item !== station))}>×</button>
+      </li>)}</ul>
+    </section>}
     {savedPairs.length > 0 && <section className="trip-saved" aria-label={t("stationTrip.saved")}>
       <h2>{t("stationTrip.saved")}</h2>
       <ul>{savedPairs.map((pair) => <li key={`${pair.from}|${pair.to}`}>
