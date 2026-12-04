@@ -13,7 +13,6 @@ const initialFrom = "혜화역";
 const initialTo = "성수역";
 const unavailable = { status: "unavailable", facilities: [], paths: [] };
 const savedPairsKey = "naeriljari-station-pairs-v1";
-const savedStationsKey = "naeriljari-saved-stations-v1";
 
 function readSavedPairs() {
   try {
@@ -22,12 +21,6 @@ function readSavedPairs() {
   } catch { return []; }
 }
 
-function readSavedStations() {
-  try {
-    const stations = JSON.parse(localStorage.getItem(savedStationsKey) || "[]");
-    return Array.isArray(stations) ? stations.filter((station) => typeof station === "string" && station.trim()) : [];
-  } catch { return []; }
-}
 const stationMaps = {
   "혜화|4": "station-maps/hyehwa-line4.jpg",
   "동대문역사문화공원|4": "station-maps/ddp-line4.jpg",
@@ -202,31 +195,12 @@ export default function StationTrip({ online }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [savedPairs, setSavedPairs] = useState([]);
-  const [savedStations, setSavedStations] = useState([]);
 
   useEffect(() => setSavedPairs(readSavedPairs()), []);
-  useEffect(() => setSavedStations(readSavedStations()), []);
 
   function updateSavedPairs(next) {
     setSavedPairs(next);
     try { localStorage.setItem(savedPairsKey, JSON.stringify(next)); } catch { /* Private browsing can disable storage. */ }
-  }
-
-  function saveTrip() {
-    if (!trip) return;
-    const pair = { from: trip.from, to: trip.to };
-    updateSavedPairs([pair, ...savedPairs.filter((item) => item.from !== pair.from || item.to !== pair.to)].slice(0, 12));
-  }
-
-  function updateSavedStations(next) {
-    setSavedStations(next);
-    try { localStorage.setItem(savedStationsKey, JSON.stringify(next)); } catch { /* Private browsing can disable storage. */ }
-  }
-
-  function saveStation(value) {
-    const station = normalizeStationName(value);
-    if (!station || savedStations.includes(station)) return;
-    updateSavedStations([station, ...savedStations].slice(0, 20));
   }
 
   useEffect(() => () => requestRef.current?.abort(), []);
@@ -280,6 +254,8 @@ export default function StationTrip({ online }) {
       ]);
       if (signal.aborted || !navigator.onLine) return;
       setTrip({ route, from, to, elevatorData: Object.fromEntries(lineEntries), groundData: Object.fromEntries(groundEntries), transferData: Object.fromEntries(transferEntries) });
+      updateSavedPairs([{ from, to }, ...savedPairs.filter((pair) => pair.from !== from || pair.to !== to)].slice(0, 12));
+      window.scrollTo({ top: 0, behavior: "instant" });
     } catch (cause) {
       if (!signal.aborted && navigator.onLine) setError(cause?.messageKey || "error.routeSearch");
     } finally {
@@ -290,34 +266,29 @@ export default function StationTrip({ online }) {
     }
   }
 
+  if (trip && online) return <section className="station-trip station-trip-page">
+    <button type="button" className="trip-back" onClick={() => { setTrip(null); window.scrollTo({ top: 0, behavior: "instant" }); }}>{t("stationTrip.back")}</button>
+    <TripGuide trip={trip} />
+  </section>;
+
   return <section className="station-trip">
     <form className="station-trip-form" onSubmit={search}>
       <h1>{t("stationTrip.tab")}</h1>
       <p>{t("stationTrip.intro")}</p>
       <div className="station-trip-inputs">
-        <div><div className="trip-field-heading"><label htmlFor="trip-from">{t("stationTrip.from")}</label><button type="button" disabled={!normalizeStationName(fromSelected?.name || fromInput) || savedStations.includes(normalizeStationName(fromSelected?.name || fromInput))} onClick={() => saveStation(fromSelected?.name || fromInput)}>{savedStations.includes(normalizeStationName(fromSelected?.name || fromInput)) ? t("stationTrip.stationSaved") : t("stationTrip.saveStation")}</button></div><SuggestionInput id="trip-from" type="station" value={fromSelected ? suggestionName(fromSelected, language) : fromInput} onChange={(value) => { setFromSelected(null); setFromInput(value); }} onSelect={(station) => { setFromSelected(station); setFromInput(station.name); }} enabled={online && !fromSelected} placeholder={t("stationTrip.stationPlaceholder")} enterKeyHint="next" /></div>
-        <div><div className="trip-field-heading"><label htmlFor="trip-to">{t("stationTrip.to")}</label><button type="button" disabled={!normalizeStationName(toSelected?.name || toInput) || savedStations.includes(normalizeStationName(toSelected?.name || toInput))} onClick={() => saveStation(toSelected?.name || toInput)}>{savedStations.includes(normalizeStationName(toSelected?.name || toInput)) ? t("stationTrip.stationSaved") : t("stationTrip.saveStation")}</button></div><SuggestionInput id="trip-to" type="station" value={toSelected ? suggestionName(toSelected, language) : toInput} onChange={(value) => { setToSelected(null); setToInput(value); }} onSelect={(station) => { setToSelected(station); setToInput(station.name); }} enabled={online && !toSelected} placeholder={t("stationTrip.stationPlaceholder")} enterKeyHint="search" /></div>
+        <div><label htmlFor="trip-from">{t("stationTrip.from")}</label><SuggestionInput id="trip-from" type="station" value={fromSelected ? suggestionName(fromSelected, language) : fromInput} onChange={(value) => { setFromSelected(null); setFromInput(value); }} onSelect={(station) => { setFromSelected(station); setFromInput(station.name); }} enabled={online && !fromSelected} placeholder={t("stationTrip.stationPlaceholder")} enterKeyHint="next" /></div>
+        <div><label htmlFor="trip-to">{t("stationTrip.to")}</label><SuggestionInput id="trip-to" type="station" value={toSelected ? suggestionName(toSelected, language) : toInput} onChange={(value) => { setToSelected(null); setToInput(value); }} onSelect={(station) => { setToSelected(station); setToInput(station.name); }} enabled={online && !toSelected} placeholder={t("stationTrip.stationPlaceholder")} enterKeyHint="search" /></div>
       </div>
       <button className="search-button" type="submit" disabled={busy || !online}>{t(busy ? "stationTrip.searching" : "stationTrip.search")}</button>
       <small>{t("stationTrip.example")}</small>
     </form>
-    {savedStations.length > 0 && <section className="trip-saved" aria-label={t("stationTrip.savedStations")}>
-      <h2>{t("stationTrip.savedStations")}</h2>
-      <ul>{savedStations.map((station) => <li key={station}>
-        <strong className="trip-saved-name">{stationTitle(station, t)}</strong>
-        <button type="button" className="trip-saved-place" onClick={() => { setFromSelected(null); setFromInput(`${station}역`); }}>{t("stationTrip.useFrom")}</button>
-        <button type="button" className="trip-saved-place" onClick={() => { setToSelected(null); setToInput(`${station}역`); }}>{t("stationTrip.useTo")}</button>
-        <button type="button" className="trip-saved-remove" aria-label={t("stationTrip.removeStation", { station: stationTitle(station, t) })} onClick={() => updateSavedStations(savedStations.filter((item) => item !== station))}>×</button>
-      </li>)}</ul>
-    </section>}
-    {savedPairs.length > 0 && <section className="trip-saved" aria-label={t("stationTrip.saved")}>
-      <h2>{t("stationTrip.saved")}</h2>
+    {savedPairs.length > 0 && <section className="trip-saved" aria-label={t("stationTrip.history")}>
+      <h2>{t("stationTrip.history")}</h2>
       <ul>{savedPairs.map((pair) => <li key={`${pair.from}|${pair.to}`}>
         <button type="button" className="trip-saved-open" disabled={busy || !online} onClick={() => { setFromSelected(null); setToSelected(null); setFromInput(`${pair.from}역`); setToInput(`${pair.to}역`); search(null, pair); }}>{stationTitle(pair.from, t)} <span aria-hidden="true">→</span> {stationTitle(pair.to, t)}</button>
-        <button type="button" className="trip-saved-remove" aria-label={t("stationTrip.removeSaved", { from: stationTitle(pair.from, t), to: stationTitle(pair.to, t) })} onClick={() => updateSavedPairs(savedPairs.filter((item) => item.from !== pair.from || item.to !== pair.to))}>×</button>
+        <button type="button" className="trip-saved-remove" aria-label={t("stationTrip.removeHistory", { from: stationTitle(pair.from, t), to: stationTitle(pair.to, t) })} onClick={() => updateSavedPairs(savedPairs.filter((item) => item.from !== pair.from || item.to !== pair.to))}>×</button>
       </li>)}</ul>
     </section>}
     {error && online && <div className="error-box" role="alert">{t(error)}</div>}
-    {trip && online && <><div className="trip-save-action"><button type="button" onClick={saveTrip} disabled={savedPairs.some((pair) => pair.from === trip.from && pair.to === trip.to)}>{savedPairs.some((pair) => pair.from === trip.from && pair.to === trip.to) ? t("stationTrip.savedTrip") : t("stationTrip.saveTrip")}</button></div><TripGuide trip={trip} /></>}
   </section>;
 }

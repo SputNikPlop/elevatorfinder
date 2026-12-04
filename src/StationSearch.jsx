@@ -7,6 +7,15 @@ import { suggestionName } from "./i18n/messages.js";
 import FacilityRow from "./FacilityRow.jsx";
 import SuggestionInput from "./SuggestionInput.jsx";
 
+const savedStationsKey = "naeriljari-saved-stations-v1";
+
+function readSavedStations() {
+  try {
+    const stations = JSON.parse(localStorage.getItem(savedStationsKey) || "[]");
+    return Array.isArray(stations) ? stations.filter((station) => typeof station === "string" && station.trim()) : [];
+  } catch { return []; }
+}
+
 function groupByLine(facilities) {
   const groups = new Map();
   for (const facility of facilities) {
@@ -26,6 +35,20 @@ export default function StationSearch({ online }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [savedStations, setSavedStations] = useState([]);
+
+  useEffect(() => setSavedStations(readSavedStations()), []);
+
+  function updateSavedStations(next) {
+    setSavedStations(next);
+    try { localStorage.setItem(savedStationsKey, JSON.stringify(next)); } catch { /* Private browsing can disable storage. */ }
+  }
+
+  function saveStation() {
+    const station = searched?.name;
+    if (!station || savedStations.includes(station)) return;
+    updateSavedStations([station, ...savedStations].slice(0, 20));
+  }
 
   useEffect(() => () => requestRef.current?.abort(), []);
 
@@ -38,10 +61,10 @@ export default function StationSearch({ online }) {
     setBusy(false);
   }, [online]);
 
-  async function search(event) {
-    event.preventDefault();
+  async function search(event, savedStation) {
+    event?.preventDefault();
     if (!navigator.onLine || requestRef.current) return;
-    const station = normalizeStationName(query);
+    const station = normalizeStationName(savedStation || query);
     if (!station) { setError("error.stationInput"); return; }
     const request = new AbortController();
     const { signal } = request;
@@ -49,7 +72,7 @@ export default function StationSearch({ online }) {
     setBusy(true);
     setError("");
     setResult(null);
-    setSearched({ name: station, englishName: selectedStation?.englishName });
+    setSearched({ name: station, englishName: savedStation ? "" : selectedStation?.englishName });
     try {
       const details = await findElevatorMovement(station, "", signal);
       if (!signal.aborted && navigator.onLine) setResult(details);
@@ -88,12 +111,20 @@ export default function StationSearch({ online }) {
       </div>
       <p>{t("station.searchHelp")}</p>
     </form>
+    {savedStations.length > 0 && <section className="trip-saved station-saved" aria-label={t("stationTrip.savedStations")}>
+      <h2>{t("stationTrip.savedStations")}</h2>
+      <ul>{savedStations.map((station) => <li key={station}>
+        <button type="button" className="trip-saved-open" disabled={busy || !online} onClick={() => { setSelectedStation(null); setQuery(`${station}역`); search(null, station); }}>{t("station.title", { station })}</button>
+        <button type="button" className="trip-saved-remove" aria-label={t("stationTrip.removeStation", { station: t("station.title", { station }) })} onClick={() => updateSavedStations(savedStations.filter((item) => item !== station))}>×</button>
+      </li>)}</ul>
+    </section>}
     {error && online && <div className="error-box" role="alert">{t(error)}</div>}
     {result && online && <div className="station-results" aria-live="polite">
       <div className="station-results-heading">
         <div><span className="section-kicker">{t("station.searchMode")}</span><h2>{language === "en" && searched.englishName || t("station.title", { station: searched.name })}</h2></div>
         <span>{t("station.facilityCount", { count: facilities.length })}</span>
       </div>
+      <button type="button" className="station-save-button" onClick={saveStation} disabled={savedStations.includes(searched.name)}>{savedStations.includes(searched.name) ? t("stationTrip.stationSaved") : t("stationTrip.saveStation")}</button>
       {facilities.length > 0 ? <>
         <p className="station-results-help">{t("station.directionsHelp")}</p>
         {groupByLine(platform).map(([line, items]) => <section className="station-line" key={line} aria-label={t(line ? "line.title" : "line.unknown", { line })}>
