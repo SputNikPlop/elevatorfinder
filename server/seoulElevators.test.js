@@ -25,6 +25,12 @@ test("station search without a line keeps each line identifiable", () => {
   assert.deepEqual([...new Set(facilities.map((facility) => facility.line))], ["1", "4"]);
 });
 
+test("uses the known line for an unsuffixed single-line station", () => {
+  const row = { STN_CD: "0420", STN_NM: "혜화", ELVTR_NM: "엘리베이터", INSTL_PSTN: "2번 출입구", ELVTR_SE: "EV" };
+  assert.equal(selectSeoulElevators([row], "혜화역", "4")[0].line, "4");
+  assert.equal(selectSeoulElevators([row], "혜화역", "2").length, 0);
+});
+
 test("fetches pages once and keeps the API key out of the result", async () => {
   const calls = [];
   const client = createSeoulElevatorClient("test-secret", async (url) => {

@@ -1,4 +1,5 @@
 import { englishStationLabel, englishStationSearchNames, normalizeEnglishStation } from "./stationLabels.js";
+import stationNames from "./seoulStationNames.js";
 
 const SEOUL_API_BASE = "http://openapi.seoul.go.kr:8088";
 const SERVICE = "SeoulMetroFaciInfo";
@@ -13,12 +14,19 @@ export function normalizeSeoulStation(value) {
     .replace(/역$/, "");
 }
 
+function stationLine(row) {
+  const explicit = String(row.STN_NM || "").match(/\((\d+)\)\s*$/)?.[1];
+  if (explicit) return explicit;
+  const knownLines = Object.keys(stationNames[normalizeSeoulStation(row.STN_NM)] || {});
+  return knownLines.length === 1 ? knownLines[0] : "";
+}
+
 export function selectSeoulElevators(rows, name, line) {
   const station = normalizeSeoulStation(name);
   const wantedLine = String(line || "");
   // SeoulMetroFaciInfo marks elevators as EV and escalators as ES.
   const selected = rows.filter((row) => {
-    const recordedLine = String(row.STN_NM || "").match(/\((\d+)\)\s*$/)?.[1] || "";
+    const recordedLine = stationLine(row);
     return normalizeSeoulStation(row.STN_NM) === station
       && (!wantedLine || !recordedLine || recordedLine === wantedLine)
       && /^EV$/i.test(String(row.ELVTR_SE || "").trim());
@@ -33,7 +41,7 @@ export function selectSeoulElevators(rows, name, line) {
       : /사용불가|고장|중지|운행중단|보수|점검/.test(statusText) ? false : null;
     return [String(row.STN_CD || "") + nameText + location, {
       name: nameText || "엘리베이터", ...(!nameText && { unnamed: true }),
-      location, section, statusText, operating, line: String(row.STN_NM || "").match(/\((\d+)\)\s*$/)?.[1] || "",
+      location, section, statusText, operating, line: stationLine(row),
     }];
   })).values()].slice(0, 80);
 }
