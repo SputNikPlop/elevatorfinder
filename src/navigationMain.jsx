@@ -220,7 +220,7 @@ function App() {
   const routeRequest = useRef(null);
   const locationRequest = useRef(null);
   const demoButton = useRef(null);
-  const [searchMode, setSearchMode] = useState("route");
+  const [searchMode, setSearchMode] = useState("station-trip");
   const [origin, setOrigin] = useState("");
   const [originPoint, setOriginPoint] = useState(null);
   const [destination, setDestination] = useState("");
@@ -389,9 +389,9 @@ function App() {
     <Header />
     <main>
       <nav className="search-mode" aria-label={t("search.mode")}>
+        <button type="button" aria-pressed={searchMode === "station-trip"} aria-controls="station-trip-panel" onClick={() => setSearchMode("station-trip")}>{t("stationTrip.tab")}</button>
         <button type="button" aria-pressed={searchMode === "route"} aria-controls="route-search-panel" onClick={() => setSearchMode("route")}>{t("route.searchMode")}</button>
         <button type="button" aria-pressed={searchMode === "station"} aria-controls="station-search-panel" onClick={() => setSearchMode("station")}>{t("station.searchMode")}</button>
-        <button type="button" aria-pressed={searchMode === "station-trip"} aria-controls="station-trip-panel" onClick={() => setSearchMode("station-trip")}>{t("stationTrip.tab")}</button>
       </nav>
       <div role="status" className={online ? "visually-hidden" : "offline-notice"}>{!online && t(pagesPreview ? "app.pagesPreview" : "app.offline")}</div>
       <div id="route-search-panel" hidden={searchMode !== "route"}>

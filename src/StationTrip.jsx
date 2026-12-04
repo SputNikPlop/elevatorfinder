@@ -12,6 +12,14 @@ import SuggestionInput from "./SuggestionInput.jsx";
 const initialFrom = "혜화역";
 const initialTo = "성수역";
 const unavailable = { status: "unavailable", facilities: [], paths: [] };
+const savedPairsKey = "naeriljari-station-pairs-v1";
+
+function readSavedPairs() {
+  try {
+    const pairs = JSON.parse(localStorage.getItem(savedPairsKey) || "[]");
+    return Array.isArray(pairs) ? pairs.filter((pair) => typeof pair?.from === "string" && typeof pair?.to === "string") : [];
+  } catch { return []; }
+}
 const stationMaps = {
   "혜화|4": "station-maps/hyehwa-line4.jpg",
   "동대문역사문화공원|4": "station-maps/ddp-line4.jpg",
@@ -155,8 +163,11 @@ function TripGuide({ trip }) {
           <li className="trip-step">
             <span className="trip-step-type">{t("stationTrip.ride")}</span>
             <h3>{t("stationTrip.rideLine", { line, direction: stationTitle(stops[1] || leg.end?.name, t) })}</h3>
-            <p>{t("stationTrip.rideFromTo", { from: stationTitle(leg.start?.name, t), to: stationTitle(leg.end?.name, t), minutes: minutes(leg.sectionTime) })}</p>
-            {stops.length > 1 && <p className="trip-stops">{stops.map((stop) => stationTitle(stop, t)).join(" → ")}</p>}
+            <div className="trip-ride-overview">
+              <div className="trip-ride-stations"><strong>{stationTitle(leg.start?.name, t)}</strong><span aria-hidden="true">→</span><strong>{stationTitle(leg.end?.name, t)}</strong></div>
+              <span className="trip-ride-time">{t("route.duration", { minutes: minutes(leg.sectionTime) })}</span>
+            </div>
+            {stops.length > 1 && <details className="trip-stops"><summary>{t("stationTrip.showStops", { count: stops.length })}</summary><ol>{stops.map((stop, stopIndex) => <li key={`${stop}-${stopIndex}`}>{stationTitle(stop, t)}</li>)}</ol></details>}
           </li>
           {transfer && <TransferGuide transfer={transfer} elevatorData={elevatorData} groundData={groundData} movement={transferData[transferKey(transfer)]} />}
         </Fragment>;
@@ -186,6 +197,20 @@ export default function StationTrip({ online }) {
   const [trip, setTrip] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [savedPairs, setSavedPairs] = useState([]);
+
+  useEffect(() => setSavedPairs(readSavedPairs()), []);
+
+  function updateSavedPairs(next) {
+    setSavedPairs(next);
+    try { localStorage.setItem(savedPairsKey, JSON.stringify(next)); } catch { /* Private browsing can disable storage. */ }
+  }
+
+  function saveTrip() {
+    if (!trip) return;
+    const pair = { from: trip.from, to: trip.to };
+    updateSavedPairs([pair, ...savedPairs.filter((item) => item.from !== pair.from || item.to !== pair.to)].slice(0, 12));
+  }
 
   useEffect(() => () => requestRef.current?.abort(), []);
   useEffect(() => {
@@ -196,11 +221,11 @@ export default function StationTrip({ online }) {
     setTrip(null);
   }, [online]);
 
-  async function search(event) {
-    event.preventDefault();
+  async function search(event, savedPair) {
+    event?.preventDefault();
     if (!online || requestRef.current) return;
-    const rawFrom = normalizeStationName(fromSelected?.name || fromInput);
-    const rawTo = normalizeStationName(toSelected?.name || toInput);
+    const rawFrom = normalizeStationName(savedPair?.from || fromSelected?.name || fromInput);
+    const rawTo = normalizeStationName(savedPair?.to || toSelected?.name || toInput);
     if (!rawFrom || !rawTo || rawFrom === rawTo) { setError("stationTrip.invalidPair"); return; }
     const request = new AbortController();
     const { signal } = request;
@@ -210,8 +235,8 @@ export default function StationTrip({ online }) {
     setBusy(true);
     try {
       const [fromSuggestions, toSuggestions] = await Promise.all([
-        fromSelected ? [fromSelected] : findSuggestions(rawFrom, "station", signal).catch(() => []),
-        toSelected ? [toSelected] : findSuggestions(rawTo, "station", signal).catch(() => []),
+        !savedPair && fromSelected ? [fromSelected] : findSuggestions(rawFrom, "station", signal).catch(() => []),
+        !savedPair && toSelected ? [toSelected] : findSuggestions(rawTo, "station", signal).catch(() => []),
       ]);
       const from = resolveStationQuery(rawFrom, fromSuggestions);
       const to = resolveStationQuery(rawTo, toSuggestions);
@@ -260,7 +285,14 @@ export default function StationTrip({ online }) {
       <button className="search-button" type="submit" disabled={busy || !online}>{t(busy ? "stationTrip.searching" : "stationTrip.search")}</button>
       <small>{t("stationTrip.example")}</small>
     </form>
+    {savedPairs.length > 0 && <section className="trip-saved" aria-label={t("stationTrip.saved")}>
+      <h2>{t("stationTrip.saved")}</h2>
+      <ul>{savedPairs.map((pair) => <li key={`${pair.from}|${pair.to}`}>
+        <button type="button" className="trip-saved-open" disabled={busy || !online} onClick={() => { setFromSelected(null); setToSelected(null); setFromInput(`${pair.from}역`); setToInput(`${pair.to}역`); search(null, pair); }}>{stationTitle(pair.from, t)} <span aria-hidden="true">→</span> {stationTitle(pair.to, t)}</button>
+        <button type="button" className="trip-saved-remove" aria-label={t("stationTrip.removeSaved", { from: stationTitle(pair.from, t), to: stationTitle(pair.to, t) })} onClick={() => updateSavedPairs(savedPairs.filter((item) => item.from !== pair.from || item.to !== pair.to))}>×</button>
+      </li>)}</ul>
+    </section>}
     {error && online && <div className="error-box" role="alert">{t(error)}</div>}
-    {trip && online && <TripGuide trip={trip} />}
+    {trip && online && <><div className="trip-save-action"><button type="button" onClick={saveTrip} disabled={savedPairs.some((pair) => pair.from === trip.from && pair.to === trip.to)}>{savedPairs.some((pair) => pair.from === trip.from && pair.to === trip.to) ? t("stationTrip.savedTrip") : t("stationTrip.saveTrip")}</button></div><TripGuide trip={trip} /></>}
   </section>;
 }
