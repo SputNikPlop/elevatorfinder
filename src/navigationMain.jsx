@@ -343,16 +343,25 @@ function App() {
 
   async function search(event) {
     event.preventDefault();
-    if (!navigator.onLine || routeRequest.current) return;
-    setError(""); setDemo(false); setRoutes([]); setPoints(null); setElevatorData({}); setTransferData({});
+    if (!navigator.onLine) return;
     if ((!originPoint && !origin.trim()) || !destination.trim()) {
       setError("error.routeInput");
       return;
     }
+
+    routeRequest.current?.abort();
     const request = new AbortController();
     const { signal } = request;
     routeRequest.current = request;
+
+    setError("");
+    setDemo(false);
+    setRoutes([]);
+    setPoints(null);
+    setElevatorData({});
+    setTransferData({});
     setBusy(true);
+
     try {
       const [start, end] = await Promise.all([
         originPoint || findPlace(origin.trim(), signal),
@@ -376,7 +385,9 @@ function App() {
       }));
       if (!signal.aborted && navigator.onLine) setTransferData(Object.fromEntries(movements));
     } catch (cause) {
-      if (!signal.aborted && navigator.onLine) setError(cause?.messageKey || "error.routeSearch");
+      if (!signal.aborted && cause?.name !== "AbortError" && navigator.onLine) {
+        setError(cause?.messageKey || "error.routeSearch");
+      }
     } finally {
       if (routeRequest.current === request) {
         routeRequest.current = null;
