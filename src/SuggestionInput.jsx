@@ -33,6 +33,7 @@ export default function SuggestionInput({
   value,
   onChange,
   onSelect,
+  onSuggestionsChange,
   enabled,
   type = "place",
   placeholder,
@@ -47,29 +48,42 @@ export default function SuggestionInput({
   const listRef = useRef(null);
   const cacheRef = useRef(new Map());
 
-  const query = value.trim();
-  const [prevQuery, setPrevQuery] = useState(query);
-  if (query !== prevQuery) {
-    setPrevQuery(query);
+  const safeValue = String(value ?? "");
+  const query = safeValue.trim();
+  const cacheKey = `${type}:${language}:${query}`;
+
+  const [prevKey, setPrevKey] = useState(cacheKey);
+  if (cacheKey !== prevKey) {
+    setPrevKey(cacheKey);
     setActiveIndex(-1);
   }
 
-  const canSuggest = enabled && open && !composing && query.length >= 2;
-  const current = canSuggest && result?.query === query ? result : null;
+  const canFetch = Boolean(enabled && !composing && query.length >= 2);
+  const canSuggest = Boolean(open && canFetch);
+  const matchedResult = result?.key === cacheKey ? result : null;
+  const current = canSuggest ? matchedResult : null;
   const suggestions = current?.items ?? [];
   const validActiveIndex =
     activeIndex >= 0 && activeIndex < suggestions.length ? activeIndex : -1;
   const listId = `${id}-suggestions`;
-  const activeId = validActiveIndex >= 0 ? `${listId}-${validActiveIndex}` : undefined;
+  const activeId =
+    validActiveIndex >= 0 ? `${listId}-${validActiveIndex}` : undefined;
+
+  useEffect(() => {
+    if (!canFetch || !matchedResult || matchedResult.status === "loading") {
+      onSuggestionsChange?.([]);
+      return;
+    }
+    onSuggestionsChange?.(matchedResult.items);
+  }, [canFetch, matchedResult, onSuggestionsChange]);
 
   useEffect(() => {
     if (!canSuggest) return;
 
-    const cacheKey = `${type}:${language}:${query}`;
     const cached = readCache(cacheRef.current, cacheKey);
     if (cached !== undefined) {
       setResult({
-        query,
+        key: cacheKey,
         items: cached,
         status: cached.length ? "ready" : "empty",
       });
@@ -77,22 +91,27 @@ export default function SuggestionInput({
     }
 
     const controller = new AbortController();
+    setResult({ key: cacheKey, items: [], status: "loading" });
+
     const timer = window.setTimeout(async () => {
-      setResult({ query, items: [], status: "loading" });
       try {
-        const items = await findSuggestions(query, type, controller.signal);
+        const raw = await findSuggestions(query, type, controller.signal);
+        const items = Array.isArray(raw) ? raw : [];
         if (!controller.signal.aborted) {
           writeCache(cacheRef.current, cacheKey, items);
           setResult({
-            query,
+            key: cacheKey,
             items,
             status: items.length ? "ready" : "empty",
           });
         }
-      } catch {
+      } catch (error) {
         if (!controller.signal.aborted) {
+          if (import.meta.env?.DEV) {
+            console.error("Suggestion lookup failed:", error);
+          }
           setResult({
-            query,
+            key: cacheKey,
             items: [],
             status: "unavailable",
           });
@@ -104,15 +123,17 @@ export default function SuggestionInput({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [canSuggest, language, query, type]);
+  }, [cacheKey, canSuggest, query, type]);
 
   useEffect(() => {
     if (validActiveIndex >= 0 && listRef.current) {
-      listRef.current.children[validActiveIndex]?.scrollIntoView({ block: "nearest" });
+      listRef.current.children[validActiveIndex]?.scrollIntoView({
+        block: "nearest",
+      });
     }
   }, [validActiveIndex]);
 
-  function close(clearResult = true) {
+  function close(clearResult = false) {
     setOpen(false);
     setActiveIndex(-1);
     if (clearResult) {
@@ -121,20 +142,20 @@ export default function SuggestionInput({
   }
 
   function select(suggestion) {
-    close(true);
-    onSelect(suggestion);
+    close(false);
+    onSelect?.(suggestion);
   }
 
   function handleBlur(event) {
     if (!event.currentTarget.contains(event.relatedTarget)) {
-      close(true);
+      close(false);
     }
   }
 
   function handleChange(event) {
     setOpen(true);
     setActiveIndex(-1);
-    onChange(event.target.value);
+    onChange?.(event.target.value);
   }
 
   function handleCompositionStart() {
@@ -144,7 +165,7 @@ export default function SuggestionInput({
   function handleCompositionEnd(event) {
     setComposing(false);
     setActiveIndex(-1);
-    onChange(event.currentTarget.value);
+    onChange?.(event.currentTarget.value);
   }
 
   function handleKeyDown(event) {
@@ -154,7 +175,7 @@ export default function SuggestionInput({
       case "Escape":
         if (open) {
           event.preventDefault();
-          close(true);
+          close(false);
         }
         break;
 
@@ -168,28 +189,22 @@ export default function SuggestionInput({
         break;
 
       case "ArrowDown":
-        if (!open && result?.query === query && result.items?.length) {
+      case "ArrowUp": {
+        if (!open && canFetch) {
           event.preventDefault();
           setOpen(true);
-          setActiveIndex(0);
           return;
         }
         if (!suggestions.length) return;
         event.preventDefault();
+        const direction = event.key === "ArrowDown" ? 1 : -1;
         setActiveIndex((prev) => {
-          const base = prev >= 0 && prev < suggestions.length ? prev : -1;
-          return Math.min(base + 1, suggestions.length - 1);
+          const hasValid = prev >= 0 && prev < suggestions.length;
+          const base = hasValid ? prev : direction === 1 ? -1 : 0;
+          return (base + direction + suggestions.length) % suggestions.length;
         });
         break;
-
-      case "ArrowUp":
-        if (!suggestions.length) return;
-        event.preventDefault();
-        setActiveIndex((prev) => {
-          if (prev <= 0 || prev >= suggestions.length) return suggestions.length - 1;
-          return prev - 1;
-        });
-        break;
+      }
 
       default:
         break;
@@ -210,7 +225,7 @@ export default function SuggestionInput({
         aria-controls={hasSuggestions ? listId : undefined}
         aria-activedescendant={activeId}
         autoComplete="off"
-        value={value}
+        value={safeValue}
         placeholder={placeholder}
         maxLength={type === "station" ? 30 : 80}
         enterKeyHint={enterKeyHint}
@@ -225,9 +240,13 @@ export default function SuggestionInput({
         role="status"
         aria-live="polite"
         aria-atomic="true"
-        className={showStatus ? "suggestion-panel suggestion-status" : "visually-hidden"}
+        className={
+          showStatus ? "suggestion-panel suggestion-status" : "visually-hidden"
+        }
       >
-        {current ? t(`suggestions.${current.status}`, { count: suggestions.length }) : ""}
+        {current
+          ? t(`suggestions.${current.status}`, { count: suggestions.length })
+          : ""}
       </div>
 
       {hasSuggestions && (
@@ -247,21 +266,31 @@ export default function SuggestionInput({
             return (
               <li
                 id={optionId}
-                key={suggestion.id ?? optionId}
+                key={suggestion.id ?? `${suggestion.name}-${index}`}
                 role="option"
                 tabIndex={-1}
                 aria-selected={isSelected}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => select(suggestion)}
               >
-                <strong lang={localized ? language : HANGUL_REGEX.test(label) ? "ko" : undefined}>
+                <strong
+                  lang={
+                    localized
+                      ? language
+                      : HANGUL_REGEX.test(label)
+                        ? "ko"
+                        : undefined
+                  }
+                >
                   {label}
                 </strong>
                 {localized && <small lang="ko">{suggestion.name}</small>}
                 {suggestion.type === "tollgate" && !localized && (
                   <small>{t("suggestions.tollgate")}</small>
                 )}
-                {suggestion.detail && <small lang="ko">{suggestion.detail}</small>}
+                {suggestion.detail && (
+                  <small lang="ko">{suggestion.detail}</small>
+                )}
               </li>
             );
           })}

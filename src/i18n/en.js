@@ -155,7 +155,7 @@ export default {
   "station.searchMode": "Station elevators",
   "station.searchLabel": "Station elevator search",
   "station.nameLabel": "Station name",
-  "station.example": "e.g. 시청, 잠실, 종각",
+  "station.example": "e.g. City Hall, Jamsil, Jonggak",
   "station.search": "Find elevators",
   "station.searching": "Finding elevators…",
   "station.searchHelp": "Type a Seoul subway station name and select a suggestion. Korean station names can also be searched directly.",

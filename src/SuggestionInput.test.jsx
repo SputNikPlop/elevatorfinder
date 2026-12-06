@@ -17,13 +17,13 @@ vi.mock("./i18n/LanguageProvider.jsx", () => ({
 
 vi.mock("./i18n/messages.js", () => ({
   suggestionName: (item, lang) =>
-    lang === "en" && item.enName ? item.enName : item.name,
+    lang === "en" && item.englishName ? item.englishName : item.name,
 }));
 
 const MOCK_ITEMS = [
-  { id: "1", name: "서울역", enName: "Seoul Station", detail: "Yongsan-gu" },
-  { id: "2", name: "강남역", enName: "Gangnam Station", detail: "Gangnam-gu" },
-  { id: "3", name: "인천공항", enName: "Incheon Airport", type: "tollgate" },
+  { id: "1", name: "서울역", englishName: "Seoul Station", detail: "Yongsan-gu" },
+  { id: "2", name: "강남역", englishName: "Gangnam Station", detail: "Gangnam-gu" },
+  { id: "3", name: "인천공항", englishName: "Incheon Airport", type: "tollgate" },
 ];
 
 describe("SuggestionInput", () => {
@@ -61,10 +61,8 @@ describe("SuggestionInput", () => {
     renderInput({ value: "Se" });
     const input = screen.getByRole("combobox");
 
-    // Not focused / closed yet
     expect(input).toHaveAttribute("aria-expanded", "false");
 
-    // Focused -> debounce starts, then loading status becomes visible
     fireEvent.focus(input);
     await act(async () => {
       vi.advanceTimersByTime(300);
@@ -72,14 +70,12 @@ describe("SuggestionInput", () => {
     expect(input).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("status")).toHaveTextContent("suggestions.loading:0");
 
-    // Suggestions resolve -> expanded with listbox
     await act(async () => {
       resolveFetch(MOCK_ITEMS);
     });
     expect(input).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("listbox")).toBeInTheDocument();
 
-    // Escape closes popup -> aria-expanded returns to false
     fireEvent.keyDown(input, { key: "Escape" });
     expect(input).toHaveAttribute("aria-expanded", "false");
   });
@@ -127,7 +123,7 @@ describe("SuggestionInput", () => {
 
     const option = screen.getAllByRole("option")[0];
     const mouseDownEvent = fireEvent.mouseDown(option);
-    expect(mouseDownEvent).toBe(false); // defaultPrevented was called
+    expect(mouseDownEvent).toBe(false);
 
     fireEvent.click(option);
     expect(onSelect).toHaveBeenCalledWith(MOCK_ITEMS[0]);
@@ -169,5 +165,52 @@ describe("SuggestionInput", () => {
     const newOptions = screen.getAllByRole("option");
     expect(newOptions).toHaveLength(1);
     expect(newOptions[0]).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("notifies onSuggestionsChange when results load and clear", async () => {
+    findSuggestions.mockResolvedValue(MOCK_ITEMS);
+    const onSuggestionsChange = vi.fn();
+    renderInput({ value: "Station", onSuggestionsChange });
+
+    const input = screen.getByRole("combobox");
+    fireEvent.focus(input);
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+
+    expect(onSuggestionsChange).toHaveBeenLastCalledWith(MOCK_ITEMS);
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(onSuggestionsChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it("clears suggestions on Enter without an active option", async () => {
+    findSuggestions.mockResolvedValue(MOCK_ITEMS);
+    const onSelect = vi.fn();
+    const onSuggestionsChange = vi.fn();
+    renderInput({ value: "Gangnam", onSelect, onSuggestionsChange });
+
+    const input = screen.getByRole("combobox");
+    fireEvent.focus(input);
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(onSuggestionsChange).toHaveBeenLastCalledWith(MOCK_ITEMS);
+
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onSuggestionsChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it("ignores ArrowDown while closed", () => {
+    findSuggestions.mockResolvedValue(MOCK_ITEMS);
+    renderInput({ value: "Station" });
+
+    const input = screen.getByRole("combobox");
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    expect(input).not.toHaveAttribute("aria-activedescendant");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 });
