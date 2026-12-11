@@ -5,6 +5,7 @@ import { isGroundExitFacility } from "./elevatorPresentation.js";
 import { useLanguage } from "./i18n/LanguageProvider.jsx";
 import { suggestionName } from "./i18n/messages.js";
 import FacilityRow from "./FacilityRow.jsx";
+import HyehwaBriefing from "./HyehwaBriefing.jsx";
 import SuggestionInput from "./SuggestionInput.jsx";
 
 const savedStationsKey = "naeriljari-saved-stations-v1";
@@ -65,7 +66,8 @@ export default function StationSearch({ online }) {
   async function search(event, savedStation) {
     event?.preventDefault();
     if (!navigator.onLine || requestRef.current) return;
-    const station = normalizeStationName(savedStation || query);
+    const name = normalizeStationName(savedStation || query);
+    const station = /^hyehwa(?:\s+station)?$/i.test(name) ? "혜화" : name;
     if (!station) { setError("error.stationInput"); return; }
     const request = new AbortController();
     const { signal } = request;
@@ -73,7 +75,7 @@ export default function StationSearch({ online }) {
     setBusy(true);
     setError("");
     setResult(null);
-    setSearched({ name: station, englishName: savedStation ? "" : selectedStation?.englishName });
+    setSearched({ name: station, englishName: station === "혜화" ? "Hyehwa Station" : !savedStation && selectedStation?.englishName });
     try {
       const details = await findElevatorMovement(station, "", signal);
       if (!signal.aborted && navigator.onLine) setResult(details);
@@ -88,6 +90,7 @@ export default function StationSearch({ online }) {
   }
 
   const facilities = result?.facilities || [];
+  const hasBriefing = searched?.name === "혜화";
   const platform = facilities.filter((facility) => !isGroundExitFacility(facility));
   const exits = facilities.filter(isGroundExitFacility);
   const emptyMessage = result?.status === "not_configured" ? "station.notConfigured"
@@ -120,11 +123,12 @@ export default function StationSearch({ online }) {
       </li>)}</ul>
     </section>}
     {error && online && <div className="error-box" role="alert">{t(error)}</div>}
-    {result && online && <div className="station-results" aria-live="polite">
+    {(result || hasBriefing) && online && <div className="station-results" aria-live="polite">
       <div className="station-results-heading">
         <div><span className="section-kicker">{t("station.searchMode")}</span><div className="station-title-row"><h2>{language === "en" && searched.englishName || t("station.title", { station: searched.name })}</h2><button type="button" className="station-favorite-star" aria-pressed={savedStations.includes(searched.name)} aria-label={savedStations.includes(searched.name) ? t("stationTrip.removeStation", { station: t("station.title", { station: searched.name }) }) : t("stationTrip.saveStationNamed", { station: t("station.title", { station: searched.name }) })} onClick={toggleStation}>{savedStations.includes(searched.name) ? "★" : "☆"}</button></div></div>
-        <span>{t("station.facilityCount", { count: facilities.length })}</span>
+        {result && <span>{t("station.facilityCount", { count: facilities.length })}</span>}
       </div>
+      {hasBriefing && <HyehwaBriefing />}
       {facilities.length > 0 ? <>
         <p className="station-results-help">{t("station.directionsHelp")}</p>
         {groupByLine(platform).map(([line, items]) => <section className="station-line" key={line} aria-label={t(line ? "line.title" : "line.unknown", { line })}>
@@ -132,7 +136,7 @@ export default function StationSearch({ online }) {
           {items.map((facility, index) => <FacilityRow facility={facility} key={`${line}-${facility.name}-${facility.location}-${index}`} />)}
         </section>)}
         <p className="station-source">{t("station.source")}</p>
-      </> : <div className="station-no-data">{t(emptyMessage)}</div>}
+      </> : result && <div className="station-no-data">{t(emptyMessage)}</div>}
       {exits.length > 0 && <section className="station-ground">
         <h3>{t("elevator.ground")} <span>{t("station.exitCount", { count: exits.length })}</span></h3>
         <p>{t("station.groundHelp")}</p>

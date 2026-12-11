@@ -5,7 +5,8 @@ import { isGroundExitFacility } from "./elevatorPresentation.js";
 import { useLanguage } from "./i18n/LanguageProvider.jsx";
 import { suggestionName } from "./i18n/messages.js";
 import { elevatorStops, minutes, normalizeStationName, routeTransfers, stopKey, subwayLine, transferKey } from "./routeModel.js";
-import { chooseStationTrip, groundElevators, resolveStationQuery } from "./stationTripModel.js";
+import { chooseStationTrip, groundElevators, hyehwaArrivalBriefing, resolveStationQuery } from "./stationTripModel.js";
+import HyehwaBriefing from "./HyehwaBriefing.jsx";
 import FacilityRow from "./FacilityRow.jsx";
 import SuggestionInput from "./SuggestionInput.jsx";
 
@@ -136,6 +137,7 @@ function TripGuide({ trip }) {
   const last = rail.at(-1);
   const firstLine = subwayLine(first);
   const lastLine = subwayLine(last);
+  const arrivalBriefing = hyehwaArrivalBriefing(last);
 
   return <section className="station-trip-results" aria-live="polite">
     <div className="station-results-heading">
@@ -173,6 +175,7 @@ function TripGuide({ trip }) {
       <li className="trip-step">
         <span className="trip-step-type">{t("stationTrip.arrive")}</span>
         <h3>{t("stationTrip.arriveAt", { station: stationTitle(to, t) })}</h3>
+        {arrivalBriefing && <HyehwaBriefing liftOnly={arrivalBriefing === "lift"} />}
         <SignCue label={t("stationTrip.signExit")} />
         <StationMap station={to} line={lastLine} />
         <p>{t("stationTrip.arrivalNextStep")}</p>

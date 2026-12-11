@@ -1,5 +1,14 @@
 import { isGroundExitFacility } from "./elevatorPresentation.js";
-import { normalizeStationName } from "./routeModel.js";
+import { normalizeStationName, subwayLine } from "./routeModel.js";
+
+export function hyehwaArrivalBriefing(leg) {
+  if (leg?.mode !== "SUBWAY" || normalizeStationName(leg.end?.name) !== "혜화" || subwayLine(leg) !== "4") return null;
+  const stops = leg.stops || [];
+  const previous = stops.length > 1 ? stops.at(-2) : leg.start?.name;
+  if (stops.length && normalizeStationName(stops.at(-1)) !== "혜화") return "lift";
+  // Only the approach from Hansung Univ. uses the Dongdaemun-bound 3-4 door cue.
+  return normalizeStationName(previous) === "한성대입구" ? "full" : "lift";
+}
 
 export function chooseStationTrip(routes, origin, destination) {
   const from = normalizeStationName(origin);
