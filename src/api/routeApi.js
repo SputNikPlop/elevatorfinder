@@ -10,7 +10,7 @@ const API_ERROR_MESSAGES = {
   invalid_station: "error.invalidStation",
 };
 
-const apiBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+const apiBase = (import.meta.env?.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 
 function buildQuery(params) {
   const searchParams = new URLSearchParams();

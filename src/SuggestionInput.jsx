@@ -70,12 +70,12 @@ export default function SuggestionInput({
     validActiveIndex >= 0 ? `${listId}-${validActiveIndex}` : undefined;
 
   useEffect(() => {
-    if (!canFetch || !matchedResult || matchedResult.status === "loading") {
+    if (!canSuggest || !matchedResult || matchedResult.status === "loading") {
       onSuggestionsChange?.([]);
       return;
     }
     onSuggestionsChange?.(matchedResult.items);
-  }, [canFetch, matchedResult, onSuggestionsChange]);
+  }, [canSuggest, matchedResult, onSuggestionsChange]);
 
   useEffect(() => {
     if (!canSuggest) return;
@@ -190,11 +190,7 @@ export default function SuggestionInput({
 
       case "ArrowDown":
       case "ArrowUp": {
-        if (!open && canFetch) {
-          event.preventDefault();
-          setOpen(true);
-          return;
-        }
+        if (!open) return;
         if (!suggestions.length) return;
         event.preventDefault();
         const direction = event.key === "ArrowDown" ? 1 : -1;

@@ -154,7 +154,7 @@ function facilityKey(facility, line, index, includeLocation) {
   return `${line}-${facility?.name ?? ""}${locationPart}-${index}`;
 }
 
-function LineFacilityGroups({ facilities, mode, t }) {
+function LineFacilityGroups({ facilities, mode, t, showHyehwaBriefing = false }) {
   const grouped = groupByLine(facilities);
 
   if (mode === "ground") {
@@ -182,10 +182,12 @@ function LineFacilityGroups({ facilities, mode, t }) {
         <span>{t("station.platformCount", { count: items.length })}</span>
       </h3>
       {items.map((facility, index) => (
-        <FacilityRow
-          key={facilityKey(facility, line, index, true)}
-          facility={facility}
-        />
+        <div key={facilityKey(facility, line, index, true)}>
+          <FacilityRow facility={facility} />
+          {showHyehwaBriefing && line === "4" &&
+            /동대문.*방면\s*3-4/u.test(`${facility.location ?? ""} ${facility.name ?? ""}`) &&
+            <HyehwaBriefing />}
+        </div>
       ))}
     </section>
   ));
@@ -416,12 +418,10 @@ export default function StationSearch({ online }) {
             <span>{t("station.facilityCount", { count: facilities.length })}</span>
           </div>
 
-          {hasBriefing && <HyehwaBriefing />}
-
           {facilities.length > 0 ? (
             <>
               <p className="station-results-help">{t("station.directionsHelp")}</p>
-              <LineFacilityGroups facilities={platformFacilities} mode="platform" t={t} />
+              <LineFacilityGroups facilities={platformFacilities} mode="platform" t={t} showHyehwaBriefing={hasBriefing} />
               <p className="station-source">{t("station.source")}</p>
             </>
           ) : (

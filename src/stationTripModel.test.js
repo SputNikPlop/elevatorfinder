@@ -50,14 +50,14 @@ test("resolves English station queries via englishName and handles empty input",
 test("filters and deduplicates ground elevators", () => {
   const result = {
     facilities: [
-      { id: "g1", name: "1번출구 승강기", location: "출구 1", operating: true },
-      { id: "g1", name: "1번출구 승강기", location: "출구 1", operating: true },
+      { id: "g1", name: "1번출구 승강기", location: "출구 1", section: "B1-1F", operating: true },
+      { id: "g1", name: "1번출구 승강기", location: "출구 1", section: "B1-1F", operating: true },
       { id: "p1", name: "승강장 승강기", location: "2호선 내선", operating: true },
     ],
   };
 
   assert.deepEqual(groundElevators(result), [
-    { id: "g1", name: "1번출구 승강기", location: "출구 1", operating: true },
+    { id: "g1", name: "1번출구 승강기", location: "출구 1", section: "B1-1F", operating: true },
   ]);
   assert.deepEqual(groundElevators(null), []);
 });
