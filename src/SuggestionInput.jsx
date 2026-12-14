@@ -47,6 +47,8 @@ export default function SuggestionInput({
 
   const listRef = useRef(null);
   const cacheRef = useRef(new Map());
+  const onSuggestionsChangeRef = useRef(onSuggestionsChange);
+  onSuggestionsChangeRef.current = onSuggestionsChange;
 
   const safeValue = String(value ?? "");
   const query = safeValue.trim();
@@ -70,12 +72,12 @@ export default function SuggestionInput({
     validActiveIndex >= 0 ? `${listId}-${validActiveIndex}` : undefined;
 
   useEffect(() => {
-    if (!canSuggest || !matchedResult || matchedResult.status === "loading") {
-      onSuggestionsChange?.([]);
+    if (!canFetch || !matchedResult || matchedResult.status === "loading") {
+      onSuggestionsChangeRef.current?.([]);
       return;
     }
-    onSuggestionsChange?.(matchedResult.items);
-  }, [canSuggest, matchedResult, onSuggestionsChange]);
+    onSuggestionsChangeRef.current?.(matchedResult.items);
+  }, [canFetch, matchedResult]);
 
   useEffect(() => {
     if (!canSuggest) return;
@@ -98,7 +100,9 @@ export default function SuggestionInput({
         const raw = await findSuggestions(query, type, controller.signal);
         const items = Array.isArray(raw) ? raw : [];
         if (!controller.signal.aborted) {
-          writeCache(cacheRef.current, cacheKey, items);
+          if (items.length > 0) {
+            writeCache(cacheRef.current, cacheKey, items);
+          }
           setResult({
             key: cacheKey,
             items,
@@ -190,7 +194,15 @@ export default function SuggestionInput({
 
       case "ArrowDown":
       case "ArrowUp": {
-        if (!open) return;
+        if (!open && canFetch) {
+          event.preventDefault();
+          setOpen(true);
+          const count = matchedResult?.items.length ?? 0;
+          if (count > 0) {
+            setActiveIndex(event.key === "ArrowDown" ? 0 : count - 1);
+          }
+          return;
+        }
         if (!suggestions.length) return;
         event.preventDefault();
         const direction = event.key === "ArrowDown" ? 1 : -1;
@@ -236,6 +248,7 @@ export default function SuggestionInput({
         role="status"
         aria-live="polite"
         aria-atomic="true"
+        onMouseDown={(event) => event.preventDefault()}
         className={
           showStatus ? "suggestion-panel suggestion-status" : "visually-hidden"
         }
@@ -252,6 +265,7 @@ export default function SuggestionInput({
           className="suggestion-panel suggestion-list"
           role="listbox"
           aria-label={t("suggestions.label")}
+          onMouseDown={(event) => event.preventDefault()}
         >
           {suggestions.map((suggestion, index) => {
             const optionId = `${listId}-${index}`;
@@ -266,7 +280,6 @@ export default function SuggestionInput({
                 role="option"
                 tabIndex={-1}
                 aria-selected={isSelected}
-                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => select(suggestion)}
               >
                 <strong
@@ -285,7 +298,13 @@ export default function SuggestionInput({
                   <small>{t("suggestions.tollgate")}</small>
                 )}
                 {suggestion.detail && (
-                  <small lang="ko">{suggestion.detail}</small>
+                  <small
+                    lang={
+                      HANGUL_REGEX.test(suggestion.detail) ? "ko" : undefined
+                    }
+                  >
+                    {suggestion.detail}
+                  </small>
                 )}
               </li>
             );
