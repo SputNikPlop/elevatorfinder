@@ -48,5 +48,5 @@ test("route API errors expose a message key independent of the backend text", as
 
   mock.restoreAll();
   mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ code: "unexpected", error: "Details" }), { status: 502 }));
-  await assert.rejects(findPlace("시청"), (error) => error.messageKey === undefined);
+  await assert.rejects(findPlace("시청"), { messageKey: "error.generic" });
 });
