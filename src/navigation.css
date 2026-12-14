@@ -272,6 +272,35 @@ h1 { margin: 0 0 1rem; font-size: clamp(1.5rem, 4vw, 1.95rem); line-height: 1.2;
 .favorites-heading button:hover:enabled, .favorite-chips button:hover { border-color: #9dbca8; }
 
 .results, .station-results { margin-block-start: 1.75rem; }
+.station-briefing {
+  display: grid; align-items: center; gap: 1rem;
+  margin-block: .85rem 1.25rem; padding: clamp(1rem, 2.5vw, 1.6rem);
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+}
+.briefing-direction { display: flex; align-items: center; gap: .55rem; font-size: .875rem; color: var(--muted); }
+.briefing-direction span { padding: .16rem .5rem; border-radius: 1rem; background: #dff1f7; color: #085a78; font-weight: 750; }
+.briefing-guide h3 { margin: .55rem 0 .8rem; font-size: clamp(1.2rem, 2.3vw, 1.55rem); line-height: 1.2; letter-spacing: -.035em; }
+.briefing-steps { margin: 0; padding: 0; list-style: none; }
+.briefing-steps li { position: relative; display: flex; align-items: baseline; gap: .55rem; padding-block: .21rem; font-size: .92rem; line-height: 1.45; }
+.briefing-steps li span {
+  z-index: 1; flex: none; width: 1.28rem; line-height: 1.28rem; border-radius: 50%;
+  text-align: center; font-size: .75rem; font-weight: 750; color: var(--accent); background: var(--soft-green);
+}
+.briefing-steps li + li::before { content: ""; position: absolute; left: .61rem; top: -.4rem; height: .9rem; border-left: 1px solid var(--line); }
+.briefing-steps li[aria-current="step"] { color: var(--accent); font-weight: 700; }
+.briefing-steps li[aria-current="step"] span { background: var(--accent); color: white; }
+.briefing-toggle {
+  display: inline-flex; align-items: center; gap: .55rem; margin-top: .8rem; padding: .55rem .85rem;
+  border: 0; border-radius: .55rem; background: var(--accent); color: white; font-weight: 700;
+}
+.briefing-toggle:hover { background: var(--accent-hover); }
+.briefing-toggle[aria-expanded="true"] { background: var(--soft-green); color: var(--accent); }
+.briefing-scene { position: relative; overflow: hidden; border-radius: .65rem; background: #e4ebe5; }
+.briefing-scene img, .briefing-scene video { display: block; width: 100%; height: auto; aspect-ratio: 632 / 394; }
+.briefing-file { position: absolute; inset: auto .65rem .65rem; background: var(--surface); padding: .5rem; text-align: center; }
+@media (min-width: 660px) {
+  .station-briefing { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+}
 .results-heading, .station-results-heading, .steps-heading {
   display: flex;
   flex-wrap: wrap;

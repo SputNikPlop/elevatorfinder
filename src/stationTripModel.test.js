@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chooseStationTrip, groundElevators, resolveStationQuery } from "./stationTripModel.js";
+import { chooseStationTrip, groundElevators, hyehwaArrivalBriefing, resolveStationQuery } from "./stationTripModel.js";
+
+test("uses door 3-4 only for Hyehwa arrivals from Hansung Univ.", () => {
+  const leg = { mode: "SUBWAY", route: "4호선", start: { name: "길음" }, end: { name: "혜화역" } };
+  assert.equal(hyehwaArrivalBriefing({ ...leg, stops: ["길음", "성신여대입구", "한성대입구(삼선교)", "혜화"] }), "full");
+  assert.equal(hyehwaArrivalBriefing({ ...leg, start: { name: "한성대입구역" } }), "full");
+  assert.equal(hyehwaArrivalBriefing({ ...leg, stops: ["동대문", "혜화"] }), "lift");
+  assert.equal(hyehwaArrivalBriefing(leg), "lift");
+  assert.equal(hyehwaArrivalBriefing({ ...leg, route: "2호선" }), null);
+  assert.equal(hyehwaArrivalBriefing({ ...leg, stops: ["혜화", "동대문"], end: { name: "동대문" } }), null);
+});
 
 test("chooses a subway trip with a same-station transfer instead of a bus route", () => {
   const rail = {

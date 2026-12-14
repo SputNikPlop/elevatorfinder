@@ -5,6 +5,7 @@ import { isGroundExitFacility } from "./elevatorPresentation.js";
 import { useLanguage } from "./i18n/LanguageProvider.jsx";
 import { suggestionName } from "./i18n/messages.js";
 import FacilityRow from "./FacilityRow.jsx";
+import HyehwaBriefing from "./HyehwaBriefing.jsx";
 import SuggestionInput from "./SuggestionInput.jsx";
 
 const SAVED_STATIONS_KEY = "naeriljari-saved-stations-v1";
@@ -263,13 +264,14 @@ export default function StationSearch({ online }) {
           : null;
 
       const effectiveStation = savedEntry ?? selectedStation ?? matchedFreeText;
-      const station = normalizeStationName(effectiveStation?.name ?? query);
+      const normalized = normalizeStationName(effectiveStation?.name ?? query);
+      const station = /^hyehwa(?:\s+station)?$/i.test(normalized) ? "혜화" : normalized;
       if (!station) {
         setError("error.stationInput");
         return;
       }
 
-      const englishName = resolveEnglishName(effectiveStation, query);
+      const englishName = station === "혜화" ? "Hyehwa Station" : resolveEnglishName(effectiveStation, query);
 
       if (matchedFreeText) {
         setSelectedStation(
@@ -297,6 +299,7 @@ export default function StationSearch({ online }) {
   }
 
   const facilities = Array.isArray(result?.facilities) ? result.facilities : [];
+  const hasBriefing = searched?.name === "혜화";
   const platformFacilities = facilities.filter((facility) => !isGroundExitFacility(facility));
   const exitFacilities = facilities.filter(isGroundExitFacility);
   const isSaved = searched?.name
@@ -412,6 +415,8 @@ export default function StationSearch({ online }) {
             </div>
             <span>{t("station.facilityCount", { count: facilities.length })}</span>
           </div>
+
+          {hasBriefing && <HyehwaBriefing />}
 
           {facilities.length > 0 ? (
             <>
