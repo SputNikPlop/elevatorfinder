@@ -343,16 +343,20 @@ function App() {
 
   async function search(event) {
     event.preventDefault();
-    if (!navigator.onLine || routeRequest.current) return;
-    setError(""); setDemo(false); setRoutes([]); setPoints(null); setElevatorData({}); setTransferData({});
+    if (!navigator.onLine) return;
     if ((!originPoint && !origin.trim()) || !destination.trim()) {
       setError("error.routeInput");
       return;
     }
+
+    routeRequest.current?.abort();
     const request = new AbortController();
     const { signal } = request;
     routeRequest.current = request;
+
+    setError(""); setDemo(false); setRoutes([]); setPoints(null); setElevatorData({}); setTransferData({});
     setBusy(true);
+
     try {
       const [start, end] = await Promise.all([
         originPoint || findPlace(origin.trim(), signal),
@@ -362,21 +366,28 @@ function App() {
       if (signal.aborted || !navigator.onLine) return;
       setPoints({ start, end }); setRoutes(found); setSelected(0);
       setResultView("steps");
+
       const stops = new Map(found.flatMap(elevatorStops).map((stop) => [stopKey(stop.name, stop.line), stop]));
-      const entries = await Promise.all([...stops].map(async ([key, stop]) => {
-        try { return [key, await findElevatorMovement(stop.name, stop.line, signal)]; }
-        catch { return [key, { status: "unavailable", facilities: [], paths: [] }]; }
-      }));
+      const uniqueTransfers = new Map(found.flatMap(routeTransfers).map((transfer) => [transferKey(transfer), transfer]));
+
+      const [entries, movements] = await Promise.all([
+        Promise.all([...stops].map(async ([key, stop]) => {
+          try { return [key, await findElevatorMovement(stop.name, stop.line, signal)]; }
+          catch { return [key, { status: "unavailable", facilities: [], paths: [] }]; }
+        })),
+        Promise.all([...uniqueTransfers].map(async ([key, transfer]) => {
+          try { return [key, await findTransferMovement(transfer, signal)]; }
+          catch { return [key, { status: "unavailable", paths: [] }]; }
+        })),
+      ]);
+
       if (signal.aborted || !navigator.onLine) return;
       setElevatorData(Object.fromEntries(entries));
-      const uniqueTransfers = new Map(found.flatMap(routeTransfers).map((transfer) => [transferKey(transfer), transfer]));
-      const movements = await Promise.all([...uniqueTransfers].map(async ([key, transfer]) => {
-        try { return [key, await findTransferMovement(transfer, signal)]; }
-        catch { return [key, { status: "unavailable", paths: [] }]; }
-      }));
-      if (!signal.aborted && navigator.onLine) setTransferData(Object.fromEntries(movements));
+      setTransferData(Object.fromEntries(movements));
     } catch (cause) {
-      if (!signal.aborted && navigator.onLine) setError(cause?.messageKey || "error.routeSearch");
+      if (!signal.aborted && cause?.name !== "AbortError" && navigator.onLine) {
+        setError(cause?.messageKey || "error.routeSearch");
+      }
     } finally {
       if (routeRequest.current === request) {
         routeRequest.current = null;
