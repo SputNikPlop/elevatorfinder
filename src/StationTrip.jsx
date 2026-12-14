@@ -19,8 +19,7 @@ import {
   subwayLine,
   transferKey,
 } from "./routeModel.js";
-import { chooseStationTrip, groundElevators, hyehwaArrivalBriefing, resolveStationQuery } from "./stationTripModel.js";
-import HyehwaBriefing from "./HyehwaBriefing.jsx";
+import { chooseStationTrip, groundElevators, resolveStationQuery } from "./stationTripModel.js";
 import FacilityRow from "./FacilityRow.jsx";
 import SuggestionInput from "./SuggestionInput.jsx";
 
@@ -328,7 +327,6 @@ function TripGuide({ trip }) {
   const transfers = routeTransfers(route);
   const firstLine = subwayLine(rail[0]);
   const lastLine = subwayLine(rail.at(-1));
-  const arrivalBriefing = hyehwaArrivalBriefing(rail.at(-1));
   const firstDirection = rail[0].stops?.[1] || rail[0].end?.name;
   const fromName = typeof from === "string" ? from : from?.name || "";
   const toName = typeof to === "string" ? to : to?.name || "";
@@ -404,7 +402,6 @@ function TripGuide({ trip }) {
         <li className="trip-step">
           <span className="trip-step-type">{t("stationTrip.arrive")}</span>
           <h3>{t("stationTrip.arriveAt", { station: toHeading })}</h3>
-          {arrivalBriefing && <HyehwaBriefing liftOnly={arrivalBriefing === "lift"} />}
           <SignCue label={t("stationTrip.signExit")} />
           <StationMap station={to} line={lastLine} />
           <p>{t("stationTrip.arrivalNextStep")}</p>

@@ -5,7 +5,6 @@ import { isGroundExitFacility } from "./elevatorPresentation.js";
 import { useLanguage } from "./i18n/LanguageProvider.jsx";
 import { suggestionName } from "./i18n/messages.js";
 import FacilityRow from "./FacilityRow.jsx";
-import HyehwaBriefing from "./HyehwaBriefing.jsx";
 import SuggestionInput from "./SuggestionInput.jsx";
 
 const SAVED_STATIONS_KEY = "naeriljari-saved-stations-v1";
@@ -154,7 +153,7 @@ function facilityKey(facility, line, index, includeLocation) {
   return `${line}-${facility?.name ?? ""}${locationPart}-${index}`;
 }
 
-function LineFacilityGroups({ facilities, mode, t, showHyehwaBriefing = false }) {
+function LineFacilityGroups({ facilities, mode, t }) {
   const grouped = groupByLine(facilities);
 
   if (mode === "ground") {
@@ -182,12 +181,10 @@ function LineFacilityGroups({ facilities, mode, t, showHyehwaBriefing = false })
         <span>{t("station.platformCount", { count: items.length })}</span>
       </h3>
       {items.map((facility, index) => (
-        <div key={facilityKey(facility, line, index, true)}>
-          <FacilityRow facility={facility} />
-          {showHyehwaBriefing && line === "4" &&
-            /동대문.*방면\s*3-4/u.test(`${facility.location ?? ""} ${facility.name ?? ""}`) &&
-            <HyehwaBriefing />}
-        </div>
+        <FacilityRow
+          key={facilityKey(facility, line, index, true)}
+          facility={facility}
+        />
       ))}
     </section>
   ));
@@ -266,14 +263,13 @@ export default function StationSearch({ online }) {
           : null;
 
       const effectiveStation = savedEntry ?? selectedStation ?? matchedFreeText;
-      const normalized = normalizeStationName(effectiveStation?.name ?? query);
-      const station = /^hyehwa(?:\s+station)?$/i.test(normalized) ? "혜화" : normalized;
+      const station = normalizeStationName(effectiveStation?.name ?? query);
       if (!station) {
         setError("error.stationInput");
         return;
       }
 
-      const englishName = station === "혜화" ? "Hyehwa Station" : resolveEnglishName(effectiveStation, query);
+      const englishName = resolveEnglishName(effectiveStation, query);
 
       if (matchedFreeText) {
         setSelectedStation(
@@ -301,7 +297,6 @@ export default function StationSearch({ online }) {
   }
 
   const facilities = Array.isArray(result?.facilities) ? result.facilities : [];
-  const hasBriefing = searched?.name === "혜화";
   const platformFacilities = facilities.filter((facility) => !isGroundExitFacility(facility));
   const exitFacilities = facilities.filter(isGroundExitFacility);
   const isSaved = searched?.name
@@ -421,7 +416,7 @@ export default function StationSearch({ online }) {
           {facilities.length > 0 ? (
             <>
               <p className="station-results-help">{t("station.directionsHelp")}</p>
-              <LineFacilityGroups facilities={platformFacilities} mode="platform" t={t} showHyehwaBriefing={hasBriefing} />
+              <LineFacilityGroups facilities={platformFacilities} mode="platform" t={t} />
               <p className="station-source">{t("station.source")}</p>
             </>
           ) : (
