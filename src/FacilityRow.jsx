@@ -25,23 +25,25 @@ function resolveFacilityStatus(facility) {
   };
 }
 
-export default function FacilityRow({ facility }) {
-  const { t } = useLanguage();
+export default function FacilityRow({ facility, instruction, detail, grouped = false }) {
+  const { language, t } = useLanguage();
   const safeFacility = facility ?? {};
 
-  const { label, door } = facilityPosition(safeFacility, t);
+  const { label, door } = facilityPosition(safeFacility, t, language);
   const { statusKey, reportedStatus, hasDetail } = resolveFacilityStatus(safeFacility);
   const section = safeFacility.section?.trim() || "";
-  const showTransferTag = Boolean(isTransferFacility(safeFacility));
-  const hasMeta = Boolean(section || showTransferTag || hasDetail);
+  const translatedStatus = /보수|수리/u.test(reportedStatus) ? t("station.statusRepair")
+    : /점검/u.test(reportedStatus) ? t("station.statusInspection") : "";
+  const showTransferTag = !grouped && isTransferFacility(safeFacility);
+  const hasMeta = Boolean(section || showTransferTag || hasDetail || detail);
   const statusText = t(`elevator.${statusKey}`);
 
   return (
     <div className="readable-facility">
       <div className="readable-facility-main">
         <div className="readable-facility-place">
-          <strong>{label}</strong>
-          {door && (
+          <strong>{instruction || label}</strong>
+          {door && !instruction && (
             <span className="readable-door" aria-label={t("elevator.door", { door })}>
               {door}
             </span>
@@ -58,11 +60,12 @@ export default function FacilityRow({ facility }) {
       {hasMeta && (
         <div className="readable-facility-meta">
           {section && <small>{t("elevator.floors", { floors: section })}</small>}
+          {detail && <small>{detail}</small>}
           {showTransferTag && (
             <small className="transfer-tag">{t("elevator.transferTag")}</small>
           )}
           {hasDetail && (
-            <small lang={safeFacility.statusLang ?? "ko"}>{reportedStatus}</small>
+            <small lang={translatedStatus ? language : safeFacility.statusLang ?? "ko"}>{translatedStatus || reportedStatus}</small>
           )}
         </div>
       )}

@@ -18,6 +18,20 @@ export default defineConfig(({ mode }) => {
   return {
     base: pagesBuild ? "/elevatorfinder/" : "/",
     server: { watch: { ignored: ["**/public/station-maps/**"] } },
+    // Keep stable libraries cacheable across guide updates. Three remains
+    // behind the 3D buttons and outside the offline search shell.
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: "react", test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/ },
+              { name: "three-core", test: /three[\\/]build[\\/]three\.core\.js$/ },
+            ],
+          },
+        },
+      },
+    },
     plugins: [
       react(),
       appShell(),

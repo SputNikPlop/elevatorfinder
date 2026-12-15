@@ -1,0 +1,119 @@
+.station-viewer.plan-viewer[open] { grid-template-rows: auto auto minmax(14rem, 1fr) auto; }
+.plan-viewer header strong { line-height: 1.25; font-size: 1.05rem; }
+.plan-choice { display: flex; min-inline-size: 0; align-items: center; gap: .45rem; margin: 0 .95rem .6rem; color: var(--accent); }
+.plan-choice svg { flex: none; }
+.plan-choice strong { font-size: .9rem; padding-block: .5rem; }
+.plan-viewer select { border: 0; background: transparent; min-inline-size: 0; padding: .15rem; color: inherit; font-weight: 700; font-size: .95rem; }
+.plan-choice select { flex: 1; min-height: 44px; text-overflow: ellipsis; }
+.plan-viewer .guide-floors { padding: 0 .5rem; }
+.plan-viewer .room-level { align-items: center; min-height: 44px; font-size: .86rem; font-weight: 700; padding-inline: .85rem; }
+.plan-viewer .guide-floors select { font-size: .85rem; max-width: 6.8rem; }
+.plan-viewer .guide-panel { min-inline-size: 0; }
+.exit-rail {
+  display: flex; gap: .45rem; align-items: center; margin: -.45rem 0 .55rem;
+  padding-block-end: .22rem; border-block-end: 1px solid #d7e4dc;
+}
+.exit-rail > strong { font-size: .85rem; flex: none; color: var(--muted); }
+.exit-rail > div {
+  display: flex; position: relative; overflow-x: auto; min-width: 0; scrollbar-width: thin;
+  overscroll-behavior-inline: contain; scrollbar-color: #b8cdc6 transparent;
+}
+.exit-rail button { flex: none; padding: 0; font-size: .87rem; }
+.exit-rail button span {
+  display: inline-flex; gap: .13rem; justify-content: center; align-items: center;
+  min-width: 2.05rem; min-height: 1.85rem; padding-inline: .23rem; border-radius: .42rem;
+  font-weight: 750; color: #173235; background: #fff3c8;
+}
+.exit-rail .with-lift span { background: #e1f4eb; color: #075c48; }
+.exit-rail .restricted span { color: #853414; background: #ffe4d4; }
+.exit-rail button[aria-pressed=true] span { background: #ffdc59; box-shadow: 0 0 0 2px #153d37; }
+.exit-rail button.restricted[aria-pressed=true] span { background: #ffd4bc; box-shadow: 0 0 0 2px #853414; }
+.exit-rail button:hover span { box-shadow: 0 0 0 2px #153d37; }
+.exit-rail button:focus-visible { outline-offset: -2px; }
+@media (max-height: 679px) {
+  .exit-rail { margin-top: 0; }
+  .plan-viewer:has(.plan-all) .exit-rail { display: none; }
+}
+.plan-viewer .guide-panel p { margin: .18rem 0 .36rem; min-height: 0; font-size: .95rem; font-weight: 500; }
+.plan-viewer .guide-stage .plan-pin {
+  position: absolute; transform: translate(-50%,-50%); border: 0; padding: 0; width: 44px; height: 44px;
+}
+.plan-pin span {
+  display: flex; align-items: center; justify-content: center; gap: .1rem; position: relative;
+  min-width: 26px; height: 26px; padding-inline: .2rem; font-weight: 800; font-size: .8rem;
+  color: #132e32; background: #ffdc59; border-radius: .36rem; border: 2px solid white;
+  box-shadow: 0 1px 4px #0f2d3561;
+}
+.plan-pin::before {
+  content: ""; position: absolute; left: 50%; top: 50%; height: 2px; width: var(--leader);
+  transform-origin: left center; transform: rotate(var(--turn)); background: #254846;
+  box-shadow: 0 0 0 1px #ffffffbd; pointer-events: none;
+}
+.plan-pin.exit span::after, .plan-pin.room span::after {
+  content: ""; position: absolute; left: calc(50% - 4px); top: 100%;
+  border: 4px solid transparent; border-top-color: white; margin-top: 1px;
+}
+.plan-pin.room span, .plan-pin.platform span { color: white; border-radius: 50%; }
+.plan-pin.room span { background: #713492; width: 30px; height: 30px; }
+.plan-viewer .guide-stage .plan-pin.reference { pointer-events: none; width: max-content; height: auto; }
+.plan-pin.reference span { background: #204148; font-size: .78rem; font-weight: 650; color: white; padding-inline: .5rem; white-space: nowrap; }
+.plan-pin.exit-lift span, .plan-pin.between span, .plan-pin.boarding span { background: #09715b; color: white; }
+.plan-pin.boarding span { padding-inline:.4rem; min-width: max-content; }
+.plan-viewer .guide-stage .plan-pin.boarding { width: 60px; }
+.plan-pin.restricted span { background: #ffe4d4; color: #853414; }
+.plan-pin[aria-pressed=true] span, .plan-pin:hover span { outline: 2px solid #153d37; transform: scale(1.1); }
+/* A nearby exit's leader must pass behind the rider's selected marker. */
+.plan-pin[aria-pressed=true], .plan-pin:focus-visible { z-index: 1; }
+.plan-viewer .guide-zoom, .plan-viewer .guide-floors, .plan-viewer .plan-all { z-index: 2; }
+.plan-pin.room[aria-pressed=true] span { outline-color: #713492; }
+@media (prefers-reduced-motion: no-preference) {
+  .plan-pin.room[aria-pressed=true] span::before {
+    content: ""; position: absolute; inset: -2px; border: 2px solid #713492; border-radius: 50%;
+    pointer-events: none; animation: room-arrival 1.7s ease-out 2;
+  }
+  @keyframes room-arrival { to { transform: scale(1.95); opacity: 0; } }
+}
+.plan-viewer .guide-panel strong + small { margin-top: .3rem; }
+.plan-actions:empty { display: none; }
+.plan-viewer .guide-stage .plan-all {
+  position: absolute; bottom: .6rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: 95%;
+  color: var(--accent); font-size: .86rem; border-radius: 2rem; background: #ffffffef; padding-inline: 1rem;
+  box-shadow: 0 2px 10px #142e2817;
+}
+.plan-actions { display: flex; gap: .45rem 1rem; align-items: center; flex-wrap: wrap; margin-block: .4rem; }
+.station-viewer .plan-actions button { color: white; background: var(--accent); border-radius: .65rem; padding-inline: .9rem; }
+.plan-actions a { display: inline-flex; align-items: center; color: var(--accent); min-height: 44px; font-size: .88rem; font-weight: 650; }
+.plan-viewer .room-playback { z-index: 2; padding: .2rem; gap: .12rem; }
+.plan-viewer .room-playback button:nth-child(2) { background: var(--accent); color: #fff; min-width: 6.1rem; }
+.plan-viewer .walk-lift span { background: var(--accent); }
+.plan-viewer .room-cue { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.plan-viewer .room-cue button { background: var(--soft-green); color: var(--accent); font-size: .88rem; flex: none; padding-inline: .8rem; }
+.plan-viewer .room-walk-panel .plan-actions { margin-block: .25rem; gap: .1rem .9rem; }
+.plan-viewer .plan-actions .room-overview { background: transparent; color: var(--accent); font-size: .86rem; padding-inline: 0; }
+.plan-viewer .walk-direction, .plan-viewer .exit-alternatives {
+  background: var(--soft-green); color: var(--accent); font-size: .86rem; min-height: 44px;
+  padding-inline: .5rem; border-radius: .65rem; max-width: 100%; flex: 0 1 auto;
+}
+.plan-viewer .room-walk-panel .guide-status.outage, .plan-viewer .room-caution { color: #983615; }
+.room-walk-panel .plan-actions a { margin-inline-start: auto; font-size: .83rem; }
+.room-walk-panel .plan-actions:empty { display: none; }
+.room-walk-panel .room-cue + small { margin-block-start: .2rem; }
+.plan-fallback { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: .5rem; padding: .8rem; text-align: center; }
+.plan-fallback img { max-width: 100%; object-fit: contain; min-height: 0; height: 100%; }
+.plan-room-sign { display: inline-flex; gap: .5rem; align-items: center; font-size: 1.45rem; color: #713492; }
+.plan-room-sign svg { width: 2.25rem; height: 2.25rem; }
+@media (min-width: 650px) and (min-height: 640px) {
+  .station-viewer.plan-viewer[open] { width: min(95vw, 54rem); }
+}
+@media (max-height: 639px) and (orientation: landscape) {
+  .station-viewer.plan-viewer[open] { grid-template-rows: auto 1fr; }
+  .plan-viewer .plan-choice { grid-area: 1 / 1; margin-block: .2rem; }
+  .plan-viewer .guide-stage { grid-row: 2; }
+  .plan-viewer .guide-panel { align-self: stretch; }
+}
+@media (max-width: 355px) {
+  .plan-viewer .guide-floors { padding-inline:.28rem; }
+  .plan-viewer .guide-floors select { max-width: 5.8rem; font-size: .79rem; }
+  .plan-actions { gap: .25rem .6rem; }
+  .plan-actions button { font-size:.88rem; padding-inline:.6rem; }
+}

@@ -1,3 +1,5 @@
+import { elevatorLookupLine } from "../routeModel.js";
+
 const API_ERROR_MESSAGES = {
   kakao_not_configured: "error.kakaoNotConfigured",
   request_too_large: "error.requestTooLarge",
@@ -61,10 +63,18 @@ export async function findSuggestions(query, type = "place", signal) {
 }
 
 export async function findElevatorMovement(name, line, signal) {
-  return request(`/api/elevators${buildQuery({ name, line: line || "" })}`, { signal });
+  const number = elevatorLookupLine(line);
+  const data = await request(`/api/elevators${buildQuery({ name, line: number })}`, { signal });
+  // The API accepts numbers only. An unfiltered interchange response can
+  // contain records for other operators, never assign those to a named line.
+  if (line && !number) return { status: "unsupported", facilities: [], paths: [] };
+  return data;
 }
 
 export async function findTransferMovement(transfer, signal) {
+  if (!elevatorLookupLine(transfer.fromLine) || !elevatorLookupLine(transfer.toLine)) {
+    return { status: "unsupported", paths: [] };
+  }
   const query = buildQuery({
     station: transfer.station,
     fromLine: transfer.fromLine,

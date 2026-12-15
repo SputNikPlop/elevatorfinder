@@ -1,5 +1,7 @@
 import { englishStationLabel, englishStationSearchNames, normalizeEnglishStation } from "./stationLabels.js";
 import stationNames from "./seoulStationNames.js";
+import { stationAliases } from "../src/subwayNetwork.js";
+import { elevatorSigns } from "../src/elevatorSigns.js";
 
 const SEOUL_API_BASE = "http://openapi.seoul.go.kr:8088";
 const SERVICE = "SeoulMetroFaciInfo";
@@ -7,11 +9,12 @@ const PAGE_SIZE = 1000;
 const CACHE_MS = 5 * 60 * 1000;
 
 export function normalizeSeoulStation(value) {
-  return String(value || "")
-    .replace(/\(\d+\)\s*$/, "")
-    .replace(/^지하철\s*\d+호선/, "")
+  const name = String(value || "")
+    .replace(/\([^)]*\)/gu, "")
+    .replace(/^지하철\s*\d+호선/u, "")
     .trim()
-    .replace(/역$/, "");
+    .replace(/역$/u, "");
+  return Object.hasOwn(stationAliases, name) ? stationAliases[name] : name;
 }
 
 function stationLine(row) {
@@ -28,7 +31,7 @@ export function selectSeoulElevators(rows, name, line) {
   const selected = rows.filter((row) => {
     const recordedLine = stationLine(row);
     return normalizeSeoulStation(row.STN_NM) === station
-      && (!wantedLine || !recordedLine || recordedLine === wantedLine)
+      && (!wantedLine || recordedLine === wantedLine)
       && /^EV$/i.test(String(row.ELVTR_SE || "").trim());
   });
 
@@ -46,11 +49,11 @@ export function selectSeoulElevators(rows, name, line) {
   })).values()].slice(0, 80);
 }
 
-function suggestStations(rows, query) {
+export function suggestStations(rows, query) {
   const search = normalizeSeoulStation(query).toLowerCase();
   const englishSearch = normalizeEnglishStation(query);
   const stations = new Set();
-  for (const row of rows) {
+  for (const row of rows || []) {
     if (!/^EV$/i.test(String(row.ELVTR_SE || "").trim())) continue;
     const station = normalizeSeoulStation(row.STN_NM);
     if (station && station.length <= 29) stations.add(station);
@@ -59,16 +62,18 @@ function suggestStations(rows, query) {
   const exact = [];
   const prefixes = [];
   const matches = [];
-  for (const station of stations) {
+  const searchable = new Set([...stations, ...Object.keys(stationNames)]);
+  for (const station of searchable) {
     const name = station.toLowerCase();
     const aliases = englishSearch ? englishStationSearchNames(station) : [];
     if (name === search || aliases.includes(englishSearch)) exact.push(station);
     else if (name.startsWith(search) || aliases.some(alias => alias.startsWith(englishSearch))) prefixes.push(station);
     else if (name.includes(search) || aliases.some(alias => alias.includes(englishSearch))) matches.push(station);
   }
-  return [...exact, ...prefixes, ...matches].slice(0, 6).map(station => {
+  const candidates = exact.length ? exact : [...prefixes, ...matches];
+  return candidates.slice(0, 6).map(station => {
     const englishName = englishStationLabel(station);
-    return { name: `${station}역`, ...(englishName && { englishName }) };
+    return { name: `${station}역`, ...(englishName && { englishName }), ...(rows && !stations.has(station) && { noData: true }) };
   });
 }
 
@@ -93,11 +98,25 @@ export function createSeoulElevatorClient(key, fetchImpl = fetch) {
     if (!pending) {
       pending = (async () => {
         const first = await page(1, PAGE_SIZE);
-        const total = Math.min(Number(first.list_total_count) || 0, 10000);
+        const reported = Number(first.list_total_count) || 0;
+        const total = Math.min(reported, 10000);
+        console.info("[SeoulMetroFaciInfo] facility count", { reported, requested: total });
+        if (reported > total) console.warn("[SeoulMetroFaciInfo] truncated at", total, "of", reported);
         const starts = [];
         for (let start = PAGE_SIZE + 1; start <= total; start += PAGE_SIZE) starts.push(start);
         const rest = await Promise.all(starts.map((start) => page(start, Math.min(start + PAGE_SIZE - 1, total))));
         const rows = [first, ...rest].flatMap((part) => part.row || []);
+        if (rows.length < total) console.warn("[SeoulMetroFaciInfo] incomplete response", rows.length, "of", total);
+        // Inspect each downloaded snapshot only once, never log URLs or credentials.
+        for (const row of rows) {
+          if (row.ELVTR_SE !== "EV") continue;
+          const [sign] = elevatorSigns({ name: row.ELVTR_NM, location: row.INSTL_PSTN });
+          if (sign?.alternative) {
+            console.warn("[SeoulMetroFaciInfo] door mismatch", {
+              station: row.STN_NM, direction: sign.printed, nameDoor: sign.door, locationDoor: sign.alternative,
+            });
+          }
+        }
         cached = { at: Date.now(), rows };
         return rows;
       })().finally(() => { pending = null; });
