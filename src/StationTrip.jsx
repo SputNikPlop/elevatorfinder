@@ -1,4 +1,13 @@
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import StationDirectory, { RoomList } from "./StationDirectory.jsx";
+import { availableGuides, stationElevators, stationLabel } from "./stationGuides.js";
+import { planFor, planImage } from "./stationPlans.js";
+import { PlanOnlyPreview } from "./StationPreview.jsx";
+import StationPlanViewer from "./StationPlanViewer.jsx";
+import LiftGuide from "./LiftGuide.jsx";
+import StationMap from "./StationMap.jsx";
+import { PlatformLocations } from "./StationGuidance.jsx";
+import HyehwaBriefing from "./HyehwaBriefing.jsx";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   findElevatorMovement,
   findPlace,
@@ -6,12 +15,12 @@ import {
   findTransitRoutes,
   findTransferMovement,
 } from "./api/routeApi.js";
-import { selectDirectionalElevators } from "./elevatorDirection.js";
-import { isGroundExitFacility } from "./elevatorPresentation.js";
+import { directionLabel } from "./elevatorPresentation.js";
 import { useLanguage } from "./i18n/LanguageProvider.jsx";
 import { suggestionName } from "./i18n/messages.js";
 import {
   elevatorStops,
+  lineLabel,
   minutes,
   normalizeStationName,
   routeTransfers,
@@ -19,7 +28,7 @@ import {
   subwayLine,
   transferKey,
 } from "./routeModel.js";
-import { chooseStationTrip, groundElevators, resolveStationQuery } from "./stationTripModel.js";
+import { stationTripOptions, groundElevators, hyehwaApproach, resolveStationQuery } from "./stationTripModel.js";
 import FacilityRow from "./FacilityRow.jsx";
 import SuggestionInput from "./SuggestionInput.jsx";
 
@@ -29,13 +38,6 @@ const UNAVAILABLE = { status: "unavailable", facilities: [], paths: [] };
 const SAVED_PAIRS_KEY = "naeriljari-station-pairs-v1";
 const MAX_SAVED_PAIRS = 12;
 const HANGUL_REGEX = /\p{Script=Hangul}/u;
-
-const STATION_MAPS = {
-  "혜화|4": "station-maps/hyehwa-line4.jpg",
-  "동대문역사문화공원|4": "station-maps/ddp-line4.jpg",
-  "동대문역사문화공원|2": "station-maps/ddp-line2.jpg",
-  "성수|2": "station-maps/seongsu-line2.jpg",
-};
 
 function isEnglishStationName(value) {
   return Boolean(value && !HANGUL_REGEX.test(value));
@@ -104,7 +106,6 @@ async function fetchStationSuggestions(query, signal) {
   }
 }
 
-const stationTitle = (name, t) => t("station.title", { station: normalizeStationName(name) || name });
 const endpointText = (selected, rawInput, language) =>
   !selected
     ? rawInput
@@ -115,10 +116,10 @@ const endpointHeading = (endpoint, language, t) =>
   !endpoint
     ? ""
     : typeof endpoint === "string"
-      ? stationTitle(endpoint, t)
+      ? stationLabel(endpoint, language, t)
       : language === "en" && endpoint.englishName
-        ? endpoint.englishName
-        : stationTitle(endpoint.name, t);
+        ? endpoint.englishName.replace(/ Station$/u, "")
+        : stationLabel(endpoint.name, language, t);
 const facilityKey = (facility, index, includeLine = false) =>
   facility?.id != null
     ? facility.id
@@ -149,70 +150,6 @@ async function loadTripData(route, from, to, signal) {
   return { elevatorData, groundData, transferData };
 }
 
-function StationMap({ station, line }) {
-  const { language, t } = useLanguage();
-  const dialogRef = useRef(null);
-  const backdropDownRef = useRef(false);
-  const titleId = useId();
-  const [zoom, setZoom] = useState(100);
-  const image =
-    STATION_MAPS[`${normalizeStationName(typeof station === "string" ? station : station?.name)}|${line}`];
-  if (!image) return null;
-
-  const title = t("stationTrip.mapTitle", { station: endpointHeading(station, language, t), line });
-  const src = `${import.meta.env.BASE_URL}${image}`;
-  const openMap = () => {
-    setZoom(typeof window !== "undefined" && window.matchMedia("(max-width: 600px)").matches ? 200 : 100);
-    dialogRef.current?.showModal();
-  };
-  const handleClick = (e) => {
-    const close = e.target === dialogRef.current && backdropDownRef.current;
-    backdropDownRef.current = false;
-    if (close) dialogRef.current?.close();
-  };
-
-  return (
-    <div className="trip-map">
-      <button type="button" className="trip-map-open" onClick={openMap} aria-label={t("stationTrip.mapOpenLabel", { title })}>
-        <img src={src} alt="" loading="lazy" />
-        <span>
-          <strong>{title}</strong>
-          <small>{t("stationTrip.mapOpen")}</small>
-        </span>
-      </button>
-      <dialog
-        ref={dialogRef}
-        className="trip-map-dialog"
-        aria-labelledby={titleId}
-        onPointerDown={(e) => {
-          backdropDownRef.current = e.target === dialogRef.current;
-        }}
-        onClick={handleClick}
-      >
-        <div className="trip-map-dialog-head">
-          <strong id={titleId}>{title}</strong>
-          <div className="trip-map-controls">
-            <button type="button" aria-label={t("stationTrip.mapZoomOut")} disabled={zoom <= 100} onClick={() => setZoom((z) => Math.max(100, z - 50))}>
-              −
-            </button>
-            <span aria-live="polite">{zoom}%</span>
-            <button type="button" aria-label={t("stationTrip.mapZoomIn")} disabled={zoom >= 300} onClick={() => setZoom((z) => Math.min(300, z + 50))}>
-              +
-            </button>
-            <button type="button" className="trip-map-close" aria-label={t("stationTrip.mapClose")} onClick={() => dialogRef.current?.close()}>
-              ×
-            </button>
-          </div>
-        </div>
-        <div className="trip-map-viewer">
-          <img src={src} alt={title} style={{ width: `${zoom}%`, maxWidth: "none" }} />
-        </div>
-        <p>{t("stationTrip.mapNote")}</p>
-      </dialog>
-    </div>
-  );
-}
-
 function SignCue({ label, detail }) {
   const { t } = useLanguage();
   return (
@@ -239,11 +176,13 @@ function SignCue({ label, detail }) {
 function GroundLocations({ station, result }) {
   const { language, t } = useLanguage();
   const facilities = groundElevators(result);
+  const multipleLines = new Set(facilities.map(f => f.line).filter(Boolean)).size > 1;
   return (
     <div className="trip-ground">
       <h4>{t("stationTrip.groundAt", { station: endpointHeading(station, language, t) })}</h4>
       {facilities.length ? (
         <div className="trip-ground-list">
+          {multipleLines && <small>{t("stationTrip.streetOtherLine")}</small>}
           {facilities.map((facility, i) => (
             <div className="trip-ground-option" key={facilityKey(facility, i, true)}>
               {facility.line && <small className="trip-line-label">{t("line.title", { line: facility.line })}</small>}
@@ -260,36 +199,71 @@ function GroundLocations({ station, result }) {
   );
 }
 
-function PlatformLocations({ station, line, result, nextStation, previousStation, arrivingTransfer = false }) {
-  const { language, t } = useLanguage();
-  const facilities = (result?.facilities || []).filter((f) => !isGroundExitFacility(f));
-  const selected = arrivingTransfer ? null : selectDirectionalElevators(facilities, { nextStation, previousStation });
-  const shown = arrivingTransfer ? facilities : selected.facilities;
+function TripModel({station,journey,facilities}) {
+  const {records}=stationElevators(station,facilities);
+  const lines=[journey.fromLine,journey.toLine].filter(Boolean);
+  const guides=lines.flatMap(line=>availableGuides(records,line));
+  if (guides.length) return <LiftGuide guides={guides} journey={journey} />;
+  const mapped=lines.find(line=>planFor(station,line));
+  return mapped ? <PlanOnlyPreview station={station} line={mapped}/> : null;
+}
 
+function TripStops({stops,line}) {
+  const {t,language}=useLanguage();
+  const [selected,setSelected]=useState(null);
+  return <details className="trip-stops">
+    <summary>{t("stationTrip.showStops",{count:stops.length})}</summary>
+    <ol>{stops.map((stop,index)=>{
+      const station=stationLabel(stop,language,t);
+      const plan=index>0 && index<stops.length-1 && planFor(stop,line);
+      return <li key={index}>
+        {plan ? <button type="button" aria-haspopup="dialog" aria-label={t("plan.stop",{station})}
+          onClick={()=>setSelected({plan,journey:{fromLine:line,previousStation:stops[index-1],nextStation:stops[index+1]}})}>
+          {station}<span>3D</span></button> : station}
+      </li>;
+    })}</ol>
+    {selected && <StationPlanViewer station={selected.plan.station} line={line} plan={selected.plan}
+      journey={selected.journey} close={()=>setSelected(null)}/>}
+  </details>;
+}
+
+function StreetDetails({ station, result }) {
+  const { t } = useLanguage();
+  const exits = groundElevators(result);
+  if (!exits.length || exits.some(f => f.operating === false)) {
+    return <GroundLocations station={station} result={result} />;
+  }
   return (
-    <div className="trip-platform">
-      <h4>{t("stationTrip.platformAt", { station: endpointHeading(station, language, t), line })}</h4>
-      {selected?.status === "unverified" && <p className="trip-caution">{t("stationTrip.directionUnverified")}</p>}
-      {shown.length
-        ? shown.map((facility, i) => <FacilityRow facility={facility} key={facilityKey(facility, i)} />)
-        : selected?.status !== "unverified" && <p className="trip-caution">{t("stationTrip.platformUnknown")}</p>}
-    </div>
+    <details className="metro-group street-details">
+      <summary>{t("stationTrip.streetCount", { count: exits.length })}</summary>
+      <GroundLocations station={station} result={result} />
+    </details>
   );
 }
 
 function TransferGuide({ transfer, elevatorData, movement }) {
-  const { t } = useLanguage();
-  const paths = movement?.paths || [];
+  const { t, language } = useLanguage();
+  const paths = Array.isArray(movement?.paths) ? movement.paths : [];
+  const { station, fromLine, toLine, previousStation, nextStation } = transfer;
+  const arriving = elevatorData[stopKey(station, fromLine)];
+  const departing = elevatorData[stopKey(station, toLine)];
+  const facilities = [...(arriving?.facilities || []), ...(departing?.facilities || [])];
+  const from = lineLabel(fromLine, language);
+  const to = lineLabel(toLine, language);
   return (
     <li className="trip-step">
       <span className="trip-step-type">{t("transfer.title")}</span>
-      <h3>{t("stationTrip.transferAt", { station: stationTitle(transfer.station, t), from: transfer.fromLine, to: transfer.toLine })}</h3>
-      <SignCue label={t("stationTrip.signTransfer", { line: transfer.toLine })} detail={t("stationTrip.signDirection", { station: stationTitle(transfer.nextStation, t) })} />
+      <h3>{t("stationTrip.transferAt", { station: stationLabel(station, language, t), from, to })}</h3>
+      <PlatformLocations station={station} line={fromLine} result={arriving} previousStation={previousStation} role="exit" transfer />
+      <SignCue label={t("stationTrip.signTransfer", { line: to })}
+        detail={t("stationTrip.signDirection", { station: stationLabel(nextStation, language, t) })} />
+      <PlatformLocations station={station} line={toLine} result={departing} nextStation={nextStation} role="entry" transfer />
+      <TripModel station={station} journey={transfer} facilities={facilities} />
       <div className="trip-map-pair">
-        <StationMap station={transfer.station} line={transfer.fromLine} />
-        <StationMap station={transfer.station} line={transfer.toLine} />
+        <StationMap station={station} line={fromLine} />
+        {planImage(station, toLine) !== planImage(station, fromLine) && <StationMap station={station} line={toLine} />}
       </div>
-      <PlatformLocations station={transfer.station} line={transfer.fromLine} result={elevatorData[stopKey(transfer.station, transfer.fromLine)]} arrivingTransfer />
+      <RoomList station={station} journey={transfer} facilities={facilities} />
       {paths.length > 0 && (
         <div className="trip-transfer-path">
           <strong>{t("transfer.details")}</strong>
@@ -306,12 +280,11 @@ function TransferGuide({ transfer, elevatorData, movement }) {
           <small>{t("transfer.source")}</small>
         </div>
       )}
-      <PlatformLocations station={transfer.station} line={transfer.toLine} result={elevatorData[stopKey(transfer.station, transfer.toLine)]} nextStation={transfer.nextStation} />
     </li>
   );
 }
 
-function TripGuide({ trip }) {
+export function TripGuide({ trip, onRoute, busy }) {
   const { language, t } = useLanguage();
   const { route, elevatorData, groundData, transferData, from, to } = trip;
   const legs = Array.isArray(route?.legs) ? route.legs : [];
@@ -332,6 +305,21 @@ function TripGuide({ trip }) {
   const toName = typeof to === "string" ? to : to?.name || "";
   const fromHeading = endpointHeading(from, language, t);
   const toHeading = endpointHeading(to, language, t);
+  const previousStation = rail.at(-1).stops?.at(-2) || rail.at(-1).start?.name;
+  const arrivalBriefing = hyehwaApproach(rail.at(-1));
+  const departure = elevatorData[stopKey(fromName, firstLine)];
+  const arrival = elevatorData[stopKey(toName, lastLine)];
+  const departureJourney = { departure: true, fromLine: firstLine, nextStation: firstDirection };
+  // The whole-station request may return entrances on a different
+  // operator's line. Keep them out of a route with no data for this leg.
+  const startStreet = departure?.facilities?.length ? groundData[fromName] : departure;
+  const endStreet = arrival?.facilities?.length ? groundData[toName] : arrival;
+  const startFacilities = startStreet?.facilities?.length ? startStreet.facilities : departure?.facilities;
+  const endFacilities = endStreet?.facilities?.length ? endStreet.facilities : arrival?.facilities;
+  const missing = [[fromHeading, startStreet], [toHeading, endStreet]]
+    .filter(([, result]) => !groundElevators(result).length);
+  const coverage = missing.length === 2 ? t("stationTrip.noStreet")
+    : missing.length ? t("stationTrip.oneStreet", { station: missing[0][0] }) : t("stationTrip.allStreet");
 
   return (
     <section className="station-trip-results" aria-live="polite">
@@ -342,16 +330,34 @@ function TripGuide({ trip }) {
         </div>
         <span>{t("route.estimate", { minutes: minutes(route.totalTime) })}</span>
       </div>
-      <p className="trip-summary">{t("stationTrip.summary", { transfers: transfers.length })}</p>
+      {trip.options?.length > 1 && (
+        <label className="trip-options">
+          <span>{t("stationTrip.chooseRoute")}</span>
+          <select disabled={busy} value={trip.options.indexOf(route)}
+            onChange={event => onRoute(trip.options[Number(event.target.value)])}>
+            {trip.options.map((option, index) => {
+              const lines = option.legs.filter(leg => leg.mode === "SUBWAY")
+                .map(leg => lineLabel(subwayLine(leg), language)).join(" → ");
+              return <option value={index} key={index}>
+                {t("stationTrip.summaryOption", { lines, minutes: minutes(option.totalTime) })}
+              </option>;
+            })}
+          </select>
+        </label>
+      )}
+      <p className="trip-summary">{t("stationTrip.summary", { transfers: transfers.length }, transfers.length)} · {coverage}</p>
+      {busy && <p role="status">{t("stationTrip.searching")}</p>}
       <ol className="trip-guide-list">
         <li className="trip-step">
           <span className="trip-step-type">{t("stationTrip.start")}</span>
           <h3>{t("stationTrip.startAt", { station: fromHeading })}</h3>
-          <SignCue label={t("stationTrip.signTrain", { line: firstLine })} detail={firstDirection ? t("stationTrip.signDirection", { station: stationTitle(firstDirection, t) }) : undefined} />
+          <SignCue label={t("stationTrip.signTrain", { line: lineLabel(firstLine, language) })}
+            detail={firstDirection ? t("stationTrip.signDirection", { station: stationLabel(firstDirection, language, t) }) : undefined} />
+          {departure?.facilities?.length > 0 && <StreetDetails station={from} result={startStreet} />}
+          <PlatformLocations station={from} line={firstLine} result={departure} nextStation={firstDirection} role="entry" />
+          <TripModel station={fromName} journey={departureJourney} facilities={startFacilities} />
           <StationMap station={from} line={firstLine} />
-          <GroundLocations station={from} result={groundData[fromName]} />
-          <p>{t("stationTrip.followSigns", { line: firstLine })}</p>
-          <PlatformLocations station={from} line={firstLine} result={elevatorData[stopKey(fromName, firstLine)]} nextStation={firstDirection} />
+          <RoomList station={fromName} journey={departureJourney} facilities={startFacilities} />
         </li>
         {rail.map((leg, i) => {
           const stops = leg.stops || [];
@@ -369,25 +375,16 @@ function TripGuide({ trip }) {
             <Fragment key={`${line}-${legIndex >= 0 ? legIndex : i}`}>
               <li className="trip-step">
                 <span className="trip-step-type">{t("stationTrip.ride")}</span>
-                <h3>{t("stationTrip.rideLine", { line, direction: stationTitle(stops[1] || leg.end?.name, t) })}</h3>
+                <h3>{t("stationTrip.rideLine", { line: lineLabel(line, language), direction: stationLabel(stops[1] || leg.end?.name, language, t) })}</h3>
                 <div className="trip-ride-overview">
                   <div className="trip-ride-stations">
-                    <strong>{stationTitle(leg.start?.name, t)}</strong>
+                    <strong>{stationLabel(leg.start?.name, language, t)}</strong>
                     <span aria-hidden="true">→</span>
-                    <strong>{stationTitle(leg.end?.name, t)}</strong>
+                    <strong>{stationLabel(leg.end?.name, language, t)}</strong>
                   </div>
                   <span className="trip-ride-time">{t("route.duration", { minutes: minutes(leg.sectionTime) })}</span>
                 </div>
-                {stops.length > 1 && (
-                  <details className="trip-stops">
-                    <summary>{t("stationTrip.showStops", { count: stops.length })}</summary>
-                    <ol>
-                      {stops.map((stop, sIdx) => (
-                        <li key={`${stop}-${sIdx}`}>{stationTitle(stop, t)}</li>
-                      ))}
-                    </ol>
-                  </details>
-                )}
+                {stops.length > 1 && <TripStops stops={stops} line={line} />}
               </li>
               {transfer && (
                 <TransferGuide
@@ -402,10 +399,19 @@ function TripGuide({ trip }) {
         <li className="trip-step">
           <span className="trip-step-type">{t("stationTrip.arrive")}</span>
           <h3>{t("stationTrip.arriveAt", { station: toHeading })}</h3>
-          <SignCue label={t("stationTrip.signExit")} />
+          {previousStation && <p className="previous-stop">{t("stationTrip.atPrevious", {
+            station: directionLabel(normalizeStationName(previousStation), lastLine, language),
+          })}</p>}
+          <PlatformLocations station={to} line={lastLine} result={arrival} previousStation={previousStation} role="exit" />
+          {arrivalBriefing && <HyehwaBriefing streetFacilities={endStreet?.facilities}
+            approach={arrivalBriefing} facilities={arrival?.facilities} />}
+          <StationDirectory name={toName} line={lastLine} previousStation={previousStation}
+            paths={arrival?.paths} facilities={endFacilities} />
+          {arrival?.facilities?.length > 0 && <>
+            <SignCue label={t("stationTrip.signExit")} />
+            <StreetDetails station={to} result={endStreet} />
+          </>}
           <StationMap station={to} line={lastLine} />
-          <p>{t("stationTrip.arrivalNextStep")}</p>
-          <GroundLocations station={to} result={groundData[toName]} />
         </li>
       </ol>
       <p className="trip-map-credit">
@@ -517,7 +523,8 @@ export default function StationTrip({ online }) {
       };
 
       const [start, end] = await Promise.all([findPlace(`${from}역`, signal), findPlace(`${to}역`, signal)]);
-      const route = chooseStationTrip(await findTransitRoutes(start, end, signal), from, to);
+      const options = stationTripOptions(await findTransitRoutes(start, end, signal), from, to);
+      const [route] = options;
       if (!route) {
         setError("stationTrip.noSubway");
         return;
@@ -526,7 +533,7 @@ export default function StationTrip({ online }) {
       const data = await loadTripData(route, from, to, signal);
       if (signal.aborted || !online) return;
 
-      setTrip({ route, from: fromEp, to: toEp, ...data });
+      setTrip({ route, options, from: fromEp, to: toEp, ...data });
       updateSavedPairs((prev) => [
         { from: fromEp, to: toEp },
         ...prev.filter((p) => p.from.name !== from || p.to.name !== to),
@@ -544,6 +551,22 @@ export default function StationTrip({ online }) {
     }
   }
 
+  async function changeRoute(route) {
+    if (!online || !route || requestRef.current) return;
+    const request = new AbortController();
+    requestRef.current = request;
+    setBusy(true);
+    try {
+      const data = await loadTripData(route, trip.from.name, trip.to.name, request.signal);
+      if (!request.signal.aborted) setTrip({ ...trip, route, ...data });
+    } finally {
+      if (requestRef.current === request) {
+        setBusy(false);
+        requestRef.current = null;
+      }
+    }
+  }
+
   if (trip && online) {
     return (
       <section className="station-trip station-trip-page" aria-label={t("stationTrip.tab")}>
@@ -551,13 +574,14 @@ export default function StationTrip({ online }) {
           type="button"
           className="trip-back"
           onClick={() => {
+            requestRef.current?.abort();
             setTrip(null);
             window.scrollTo({ top: 0, behavior: "instant" });
           }}
         >
           {t("stationTrip.back")}
         </button>
-        <TripGuide trip={trip} />
+        <TripGuide key={trip.options.indexOf(trip.route)} trip={trip} onRoute={changeRoute} busy={busy} />
       </section>
     );
   }
@@ -607,14 +631,18 @@ export default function StationTrip({ online }) {
                   f.setInput(endpointText(st, st.name, language));
                   if (error) setError("");
                 }}
-                enabled={online && !f.selected}
+                onSuggestionsChange={items => {
+                  if (items.length) suggestionsByFieldRef.current[f.id] = { query: normalizeLookupText(f.input), items };
+                }}
+                enabled={online && !f.selected && !busy}
                 placeholder={t("stationTrip.stationPlaceholder")}
                 enterKeyHint={f.hint}
               />
             </div>
           ))}
         </div>
-        <button className="search-button" type="submit" disabled={busy || !online}>
+        <button className="search-button" type="submit" disabled={busy || !online}
+          onMouseDown={event => event.preventDefault()}>
           {t(busy ? "stationTrip.searching" : "stationTrip.search")}
         </button>
         <small>{t("stationTrip.example")}</small>

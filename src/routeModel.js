@@ -1,15 +1,51 @@
+import { stationAliases } from "./subwayNetwork.js";
+
 export function normalizeStationName(name) {
-  return String(name ?? "")
+  const station = String(name ?? "")
     .replace(/\([^)]*\)/g, "")
     .replace(/^지하철\s*\d+호선\s*/u, "")
     .trim()
     .replace(/역$/u, "")
     .trim();
+  return Object.hasOwn(stationAliases, station) ? stationAliases[station] : station;
 }
 
+const namedLines = {
+  신분당선: "Shinbundang Line",
+  경의중앙선: "Gyeongui–Jungang Line",
+  수인분당선: "Suin–Bundang Line",
+  우이신설선: "Ui–Sinseol Line",
+  김포골드라인: "Gimpo Goldline",
+  서해선: "Seohae Line",
+  공항철도: "Airport Railroad",
+  경춘선: "Gyeongchun Line",
+  경강선: "Gyeonggang Line",
+  신림선: "Sillim Line",
+  인천1호선: "Incheon Line 1",
+  인천2호선: "Incheon Line 2",
+  의정부경전철: "Uijeongbu LRT",
+  에버라인: "EverLine",
+};
+
 export function subwayLine(leg) {
-  const text = String(leg?.route || leg?.lane?.[0]?.route || "");
-  return text.match(/(\d+)호선/u)?.[1] || "";
+  const text = String(leg?.route || leg?.lane?.[0]?.route || "")
+    .replace(/[\s·ㆍ]/gu, "");
+  const named = Object.keys(namedLines).find(line => text.includes(line));
+  if (named) return named;
+  return text.match(/(\d+)호선/u)?.[1]
+    || text.match(/GTX-?[A-Z]/iu)?.[0]
+    || text.match(/^(?:수도권전철|지하철)?([가-힣]+(?:선|라인|철도|경전철))$/u)?.[1]
+    || "";
+}
+
+export function elevatorLookupLine(line) {
+  return /^\d+$/u.test(line) ? String(line) : "";
+}
+
+export function lineLabel(line, language) {
+  if (!line) return language === "en" ? "Subway" : "지하철";
+  if (elevatorLookupLine(line)) return language === "en" ? "Line " + line : line + "호선";
+  return language === "en" && Object.hasOwn(namedLines, line) ? namedLines[line] : line;
 }
 
 export function stopKey(name, line) {

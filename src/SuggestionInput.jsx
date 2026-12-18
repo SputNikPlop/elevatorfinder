@@ -280,6 +280,7 @@ export default function SuggestionInput({
                 >
                   {label}
                 </strong>
+                {suggestion.noData && <span className="suggestion-no-data">{t("station.badgeNoData")}</span>}
                 {localized && <small lang="ko">{suggestion.name}</small>}
                 {suggestion.type === "tollgate" && !localized && (
                   <small>{t("suggestions.tollgate")}</small>

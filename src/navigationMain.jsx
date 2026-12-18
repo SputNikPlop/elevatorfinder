@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { hasKakaoMapKey, loadKakaoMaps } from "./api/kakaoMaps.js";
 import { findElevatorMovement, findPlace, findTransitRoutes, findTransferMovement } from "./api/routeApi.js";
-import { selectDirectionalElevators } from "./elevatorDirection.js";
-import { isGroundExitFacility } from "./elevatorPresentation.js";
-import { elevatorCoverage, elevatorStops, legPoints, minutes, normalizeStationName, routeTransfers, stopKey, subwayLine, transferKey } from "./routeModel.js";
+import { PlatformLocations } from "./StationGuidance.jsx";
+import { stationLabel } from "./stationGuides.js";
+import { directionLabel } from "./elevatorPresentation.js";
+import { groundElevators } from "./stationTripModel.js";
+import { lineLabel, elevatorCoverage, elevatorStops, legPoints, minutes, normalizeStationName, routeTransfers, stopKey, subwayLine, transferKey } from "./routeModel.js";
 import { demoElevatorData, demoPoints, demoRoutes, demoStationName } from "./demoRoute.js";
 import { LanguageProvider, useLanguage } from "./i18n/LanguageProvider.jsx";
 import { languages, suggestionName } from "./i18n/messages.js";
@@ -13,9 +15,9 @@ import InstallApp from "./InstallApp.jsx";
 import SuggestionInput from "./SuggestionInput.jsx";
 import StationSearch from "./StationSearch.jsx";
 import StationTrip from "./StationTrip.jsx";
+import NursingRooms from "./NursingRooms.jsx";
 import FacilityRow from "./FacilityRow.jsx";
 import TransferCard from "./TransferCard.jsx";
-import setupGuideUrl from "../SETUP.md?url";
 import "./navigation.css";
 
 function routeSummary(route) {
@@ -120,7 +122,7 @@ function RouteMap({ route, start, end, demo }) {
     const to = `${encodeURIComponent(end.name || t("route.destination"))},${end.lat},${end.lng}`;
     return <div className="map-unavailable">
       <div>
-        <p>{t(mapError ? "route.mapError" : "route.mapNeedsKey", { origin: window.location.origin })}</p>
+        <p>{t(mapError ? "route.mapError" : "route.mapNeedsKey")}</p>
         <a href={`https://map.kakao.com/link/by/traffic/${from}/${to}`} target="_blank" rel="noreferrer">{t("route.openKakaoMap")}</a>
       </div>
     </div>;
@@ -136,73 +138,58 @@ function RouteMap({ route, start, end, demo }) {
 }
 
 function ElevatorNote({ stop, data, role, demo }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const details = data[stopKey(stop.name, stop.line)];
-  const facilities = details?.facilities || [];
-  const groundExits = facilities.filter(isGroundExitFacility);
-  const selected = selectDirectionalElevators(facilities.filter((facility) => !isGroundExitFacility(facility)), stop);
-  const visibleFacilities = selected.facilities;
-  const station = demo ? demoStationName(stop.name, t) : stop.name;
-  const direction = selected.direction;
-  const matched = selected.status === "matched";
-  const unverified = selected.status === "unverified";
-  const summary = matched ? "elevator.directionCount" : unverified ? "elevator.checkDirection"
-    : visibleFacilities.length ? "elevator.undirectedCount" : "elevator.checkInfo";
-  const groundContent = groundExits.length > 0 && <div className="ground-elevator">
-    <strong>{t("elevator.ground")}</strong>
-    <p>{t("elevator.groundHelp")}</p>
-    {groundExits.map((facility, index) => <FacilityRow facility={facility} key={`${index}-${facility.name}`} />)}
+  const exits = groundElevators(details);
+  const station = demo ? demoStationName(stop.name, t) : directionLabel(stop.name, stop.line, language);
+  const ground = exits.length > 0 && <div className="ground-elevator">
+    <strong>{t("station.role.street")}</strong>
+    {exits.map((facility, index) => <FacilityRow facility={facility} key={index} />)}
   </div>;
-  const platformContent = <div className="platform-elevator">
-    <strong className="platform-label">{t(role === "entry" ? "elevator.enterPlatform" : "elevator.leavePlatform")}</strong>
-    {visibleFacilities.length > 0 && <div className="seoul-facilities">
-      {!demo && <p className="source-label">{t(matched ? "elevator.directionSource" : "elevator.undirectedSource", { direction })}</p>}
-      {visibleFacilities.map((facility, index) => <FacilityRow facility={facility} key={`${index}-${facility.name}`} />)}
-    </div>}
-    {unverified && <p>{t("elevator.directionUnverified")}</p>}
-    {!visibleFacilities.length && !unverified && <p>{t("elevator.stationUnverified")}</p>}
-    {details?.sources?.seoul === "rejected" && <p className="source-warning">{t("elevator.sourceUnavailable")}</p>}
-  </div>;
-  return <div className={`elevator-note ${visibleFacilities.length || groundExits.length ? "has-data" : ""}`}>
+  return <div className={details?.facilities?.length ? "elevator-note has-data" : "elevator-note"}>
     <div className="elevator-heading">
       <span className="lift-glyph" aria-hidden="true">↥</span>
-      <span>
-        <strong>{t(role === "entry" ? "elevator.boardAt" : "elevator.exitAt", { station })}</strong>
-        <small>{t(summary, { direction, count: visibleFacilities.length })}</small>
-      </span>
+      <strong>{t(role === "entry" ? "elevator.boardAt" : "elevator.exitAt", {
+        station: station.replace(/ Station$/u, ""),
+      })}</strong>
     </div>
     <div className="elevator-detail">
-      {role === "entry" && groundContent}
-      {platformContent}
-      {role === "exit" && groundContent}
+      {role === "entry" && ground}
+      <PlatformLocations station={stop.name} line={stop.line} result={details} role={role}
+        nextStation={stop.nextStation} previousStation={stop.previousStation} />
+      {role === "exit" && ground}
     </div>
   </div>;
 }
 
-function routePointName(point, fallback, t, demo) {
+function routePointName(point, fallback, t, demo, language) {
   if (point?.nameKey) return t(point.nameKey);
   if (point?.nameRole) return t(`route.${point.nameRole}`);
   if (!point?.name) return t(fallback);
-  return demo ? t("station.title", { station: demoStationName(point.name, t) }) : point.name;
+  if (demo) return t("station.title", { station: demoStationName(point.name, t) });
+  if (language !== "en") return point.name;
+  const station = normalizeStationName(point.name);
+  const label = directionLabel(station, "", language);
+  return label === station ? point.name : stationLabel(station, language, t);
 }
 
 function LegCard({ leg, elevatorData, demo, hideEntry = false, hideExit = false }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const isRail = leg.mode === "SUBWAY";
   const isBus = leg.mode === "BUS";
   const line = isRail ? subwayLine(leg) : "";
-  const numberedLine = line && (!leg.route || /^\d+호선$/.test(leg.route));
-  const title = isRail ? (numberedLine ? t("line.title", { line }) : leg.route || t("route.subway"))
+  const title = isRail ? (line ? lineLabel(line, language) : leg.route || t("route.subway"))
     : isBus ? leg.route || t("route.bus") : t("route.walking");
   const rideStops = leg.stops || [];
   const stops = isRail ? [leg.start, leg.end].map((point, index) => ({
     name: normalizeStationName(point?.name), line,
-    nextStation: index === 0 ? rideStops[1] : "",
-    previousStation: index === 1 ? rideStops.at(-2) : "",
+    nextStation: index === 0 ? rideStops[1] || leg.end?.name : "",
+    previousStation: index === 1 ? rideStops.at(-2) || leg.start?.name : "",
   })).filter((point) => point.name) : [];
-  const start = routePointName(leg.start, isBus ? "route.boardBus" : "route.startPoint", t, demo);
-  const end = routePointName(leg.end, isBus ? "route.exitBus" : "route.nextPoint", t, demo);
-  const detail = isBus ? `${start} → ${end}` : t("route.walkBetween", { start, end });
+  const start = routePointName(leg.start, isBus ? "route.boardBus" : "route.startPoint", t, demo, language);
+  const end = routePointName(leg.end, isBus ? "route.exitBus" : "route.nextPoint", t, demo, language);
+  const detail = isBus ? `${start} → ${end}`
+    : start === end ? t("route.walkTransfer", { station: start }) : t("route.walkBetween", { start, end });
   return <article className={`leg-card mode-${(leg.mode || "other").toLowerCase()}`}>
     <div className="leg-body"><div className="leg-top"><strong>{title}</strong><span>{t("route.duration", { minutes: minutes(leg.sectionTime) })}</span></div>{!isRail && <p>{detail}</p>}
       {isRail && stops[0] && !hideEntry && <ElevatorNote stop={stops[0]} data={elevatorData} role="entry" demo={demo} />}
@@ -402,6 +389,7 @@ function App() {
       <nav className="search-mode" aria-label={t("search.mode")}>
         <button type="button" aria-pressed={searchMode === "station-trip"} aria-controls="station-trip-panel" onClick={() => setSearchMode("station-trip")}>{t("stationTrip.tab")}</button>
         <button type="button" aria-pressed={searchMode === "station"} aria-controls="station-search-panel" onClick={() => setSearchMode("station")}>{t("station.searchMode")}</button>
+        <button type="button" aria-pressed={searchMode === "rooms"} aria-controls="rooms-panel" onClick={() => setSearchMode("rooms")}>{t("rooms.title")}</button>
         <button type="button" aria-pressed={searchMode === "route"} aria-controls="route-search-panel" onClick={() => setSearchMode("route")}>{t("route.searchMode")}</button>
       </nav>
       <div role="status" className={online ? "visually-hidden" : "offline-notice"}>{!online && t(pagesPreview ? "app.pagesPreview" : "app.offline")}</div>
@@ -461,7 +449,7 @@ function App() {
             {!route && <button ref={demoButton} className="demo-button" type="button" onClick={previewDemo} disabled={busy}>{t("demo.open")} <span aria-hidden="true">↗</span></button>}
           </div>
         </div>
-        {error && online && <div className="error-box" role="alert">{t(error)}{error === "error.kakaoNotConfigured" && <> <a href={setupGuideUrl} target="_blank" rel="noreferrer">{t("route.setupLink")} ↗</a></>}</div>}
+        {error && online && <div className="error-box" role="alert">{t(error)}</div>}
         {route && points && <section className="results" id="route-results" aria-labelledby="route-results-heading">
           {demo && <div className="demo-banner">
             <div><strong>{t("demo.banner")}</strong><span>{t("demo.description")}</span></div>
@@ -480,7 +468,8 @@ function App() {
             {routes.map((option, index) => {
               const summary = routeSummary(option);
               const coverage = elevatorCoverage(option, elevatorData);
-              const stations = routeTransfers(option).map(({ station }) => t("station.title", { station: demo ? demoStationName(station, t) : station }));
+              const stations = routeTransfers(option).map(({ station }) => demo
+                ? t("station.title", { station: demoStationName(station, t) }) : stationLabel(station, language, t));
               return <button type="button" aria-pressed={index === selected} className="route-option" key={index} onClick={() => {
                 if (index !== selected) setResultView("steps");
                 setSelected(index);
@@ -489,7 +478,7 @@ function App() {
                 <strong>{t("route.duration", { minutes: minutes(option.totalTime) })}</strong>
                 <span>{t("route.optionDetails", summary, summary.transfers)}</span>
                 {stations.length > 0 && <span className="transfer-route-label">{t("route.transferStations", { stations: stations.join(" · ") })}</span>}
-                <span className="coverage">{t("route.coverage", coverage)}</span>
+                <span className="coverage">{busy ? t("station.checking") : t("route.coverage", coverage)}</span>
               </button>;
             })}
           </div>
@@ -526,22 +515,33 @@ function App() {
       <div id="station-trip-panel" hidden={searchMode !== "station-trip"}>
         {searchMode === "station-trip" && <StationTrip online={online} />}
       </div>
+      <div id="rooms-panel" hidden={searchMode !== "rooms"}>
+        {searchMode === "rooms" && <NursingRooms />}
+      </div>
     </main>
     <footer>
       {t("app.footer")}
       <div>
         <a href="https://data.seoul.go.kr/dataList/OA-2751/F/1/datasetView.do" target="_blank" rel="noreferrer">{t("suggestions.stationSource")}</a>
-        {" · "}
-        <a href="https://www.data.go.kr/data/15085270/fileData.do" target="_blank" rel="noreferrer">{t("suggestions.tollgateSource")}</a>
       </div>
     </footer>
   </div>;
 }
 
-createRoot(document.getElementById("root")).render(<LanguageProvider><App /></LanguageProvider>);
+// Vite can re-evaluate this entry when station labels change during development.
+const root = import.meta.hot?.data.root ?? createRoot(document.getElementById("root"));
+if (import.meta.hot) import.meta.hot.data.root = root;
+root.render(<LanguageProvider><App /></LanguageProvider>);
 
 if (import.meta.env.PROD && window.isSecureContext && "serviceWorker" in navigator) {
-  navigator.serviceWorker.addEventListener("controllerchange", () => window.location.reload());
+  // The first install already has the current shell. Reloading as the worker
+  // claims this tab would discard a search or waypoint opened during startup.
+  let controller=navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    const next=navigator.serviceWorker.controller;
+    if (controller && next && controller!==next) window.location.reload();
+    controller=next;
+  });
   window.addEventListener("load", () => {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: "none" }).catch((error) => {
       console.warn("ElevatorFinder could not prepare offline access.", error);
