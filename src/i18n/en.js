@@ -301,6 +301,7 @@ export default {
   "guide.next": "Next step",
   "guide.pause": "Pause",
   "guide.play": "Play",
+  "guide.doubleSpeed": "Play at double speed",
   "guide.replay": "Replay",
   "guide.minus": "Zoom out",
   "guide.plus": "Zoom in",
