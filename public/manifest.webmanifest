@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "내릴자리 · ElevatorFinder",
-  "short_name": "내릴자리",
+  "name": "엘리고 · Elego",
+  "short_name": "엘리고",
   "lang": "ko",
   "description": "서울 지하철 엘리베이터 위치와 타고 내릴 열차 칸을 확인하세요.",
   "start_url": "./",

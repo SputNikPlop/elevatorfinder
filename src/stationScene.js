@@ -442,7 +442,7 @@ export function createStationScene(canvas, {label, fail, pick, layout = "street"
   const grid = new T.GridHelper(90,60,0xbacfc9,0xbacfc9);
   grid.position.y = -1.1;
   grid.material.transparent = true;
-  grid.material.opacity = .4;
+  grid.material.opacity = .18;
   scene.add(grid);
   const shadowCanvas = document.createElement("canvas");
   shadowCanvas.width = shadowCanvas.height = 128;

@@ -467,7 +467,7 @@ export function createPlanScene(canvas,{plan,labels,fail,poster=false}) {
   shadow.rotation.x=-Math.PI/2;
   scene.add(shadow);
   const grid=new T.GridHelper(210,105,0xb8cec6,0xb8cec6);
-  grid.material.opacity=.26;
+  grid.material.opacity=.13;
   grid.material.transparent=true;
   scene.add(grid);
   // The halo is anchored to the same world point as the projected marker.

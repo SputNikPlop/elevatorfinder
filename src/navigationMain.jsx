@@ -33,7 +33,12 @@ function Header() {
   const { language, setLanguage, t } = useLanguage();
   return <header className="site-header">
     <div className="header-content">
-      <div className="brand-mark" aria-hidden="true">↥</div>
+      <div className="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="2" width="18" height="20" rx="2" />
+          <path d="M12 2v20M7.5 9V5m-2 2 2-2 2 2M16.5 15v4m-2-2 2 2 2-2" />
+        </svg>
+      </div>
       <div className="brand-name">{t("app.brand")}<span aria-hidden="true">.</span></div>
       <div className="header-tools">
         <InstallApp />
@@ -552,7 +557,7 @@ if (import.meta.env.PROD && window.isSecureContext && "serviceWorker" in navigat
   });
   window.addEventListener("load", () => {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: "none" }).catch((error) => {
-      console.warn("ElevatorFinder could not prepare offline access.", error);
+      console.warn("Elego could not prepare offline access.", error);
     });
   }, { once: true });
 }

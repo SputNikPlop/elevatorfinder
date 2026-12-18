@@ -1,10 +1,10 @@
-# 🚇 ElevatorFinder | 내릴자리
+# 🚇 Elego | 엘리고
 
 > Find the best subway car and door to get you closer to the elevator.
 
-ElevatorFinder is an accessibility-focused subway tool that helps riders figure out **where to board the train before arriving at their destination**.
+Elego is an accessibility-focused subway tool that helps riders figure out **where to board the train before arriving at their destination**.
 
-Instead of getting off the train and walking the length of the platform looking for an elevator, ElevatorFinder helps you choose the train car and door that puts you closer to it.
+Instead of getting off the train and walking the length of the platform looking for an elevator, Elego helps you choose the train car and door that puts you closer to it.
 
 ## 💛 Why I Built This
 
@@ -14,11 +14,11 @@ A transfer or exit that takes only a few minutes using the stairs can become muc
 
 The elevator exists — but knowing **where it is before you get off the train** can make the trip much easier.
 
-That's the idea behind ElevatorFinder.
+That's the idea behind Elego.
 
 ## ✨ What It Does
 
-Search for a station or a trip between two places, and ElevatorFinder shows:
+Search for a station or a trip between two places, and Elego shows:
 
 - 🚇 Platform elevator positions by line and travel direction, including train-door labels such as `6-3`
 - ↕️ Elevator operating status and ground-level exit names
@@ -33,7 +33,7 @@ The goal is simple:
 
 ## 🧪 Current Prototype
 
-ElevatorFinder is a React webapp focused on the **Seoul subway system**. It uses Kakao for place and transit searches and Seoul Metro's elevator records for station equipment. A clearly labeled fictional route preview is available without API keys.
+Elego is a React webapp focused on the **Seoul subway system**. It uses Kakao for place and transit searches and Seoul Metro's elevator records for station equipment. A clearly labeled fictional route preview is available without API keys.
 
 For the dated progress record and what remains to verify, see [PROJECT_UPDATES.md](PROJECT_UPDATES.md).
 
@@ -177,7 +177,7 @@ For production use, requests requiring private credentials should be handled thr
 
 ## 🗺️ Roadmap
 
-Future ideas for ElevatorFinder include:
+Future ideas for Elego include:
 
 - More Seoul subway stations
 - Verified elevator locations
@@ -189,7 +189,7 @@ Future ideas for ElevatorFinder include:
 
 ## ♿ Who It's For
 
-ElevatorFinder is being designed with accessibility and convenience in mind, especially for:
+Elego is being designed with accessibility and convenience in mind, especially for:
 
 - 👶 Parents with strollers
 - ♿ Wheelchair users
@@ -200,7 +200,7 @@ ElevatorFinder is being designed with accessibility and convenience in mind, esp
 
 ## 🤝 Contributing
 
-ElevatorFinder is still in its early stages.
+Elego is still in its early stages.
 
 If you find incorrect station information, have accessibility data to contribute, or want to help improve the project, feel free to open an Issue or Pull Request.
 
@@ -212,7 +212,7 @@ If you find incorrect station information, have accessibility data to contribute
 
 ### Interface languages
 
-ElevatorFinder remembers the selected language, then falls back to the browser’s supported language or Korean. English suggestions include independently matched station and tollgate labels alongside the Korean names. The station lookup accepts English station names through these suggestions. Addresses, directions, and place names without a matching English label appear as supplied by their providers.
+Elego remembers the selected language, then falls back to the browser’s supported language or Korean. English suggestions include independently matched station and tollgate labels alongside the Korean names. The station lookup accepts English station names through these suggestions. Addresses, directions, and place names without a matching English label appear as supplied by their providers.
 
 English station names are from [Seoul Metro’s multilingual station-name data](https://data.seoul.go.kr/dataList/OA-2751/F/1/datasetView.do), November 1, 2024, licensed under [KOGL Type 1](https://www.kogl.or.kr/info/licenseType1.do). The app retains the English primary names and associates them with Korean station names and lines.
 

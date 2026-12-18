@@ -1,6 +1,6 @@
-# 내릴자리 project updates
+# 엘리고 (Elego) project updates
 
-This record catches up on work through December 4, 2026. Dates below follow the repository's commits; work discussed between commits is grouped with the closest update rather than assigned an invented date.
+This record catches up on work through December 18, 2026. Dates below follow the repository's commits; work discussed between commits is grouped with the closest update rather than assigned an invented date.
 
 ## September 2026 — first prototype
 
@@ -33,6 +33,13 @@ This record catches up on work through December 4, 2026. Dates below follow the 
 - Added saved stations to the station elevator tab with a star beside the station name. Place favorites remain in the full-trip tab.
 - Fixed the “Unknown line” label for 혜화 elevator records by using the published station-line reference when a station has one unambiguous line. Verified that the live site now returns Line 4 for 혜화.
 - Published the current Site at [naeriljari-elevator.business-jinritv.chatgpt.site](https://naeriljari-elevator.business-jinritv.chatgpt.site/). The GitHub Pages version is at [chococappucino.github.io/elevatorfinder](https://chococappucino.github.io/elevatorfinder/).
+
+## December 18 — Elego name and stroller preview
+
+- Renamed the visible app and install label to Elego / 엘리고. The GitHub repository and Pages URL remain the same.
+- Replaced the small 3D traveler with a person pushing a stroller in station and elevator previews.
+- Added three tappable ride steps and made the train door and route instructions easier to scan.
+- Reduced visual clutter in the 3D background and made station guide preview cards more compact.
 
 ## Research for the next session
 
