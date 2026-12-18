@@ -521,6 +521,14 @@ function App() {
     </main>
     <footer>
       {t("app.footer")}
+      <div className="contributors">
+        {t("app.contributors")}{" "}
+        <a href="https://github.com/chococappucino" target="_blank" rel="noreferrer">chococappucino</a>
+        {" · "}
+        <a href="https://github.com/imSlicedBread" target="_blank" rel="noreferrer">imSlicedBread</a>
+        {" · "}
+        <a href="https://github.com/SputNikPlop" target="_blank" rel="noreferrer">SputNikPlop</a>
+      </div>
       <div>
         <a href="https://data.seoul.go.kr/dataList/OA-2751/F/1/datasetView.do" target="_blank" rel="noreferrer">{t("suggestions.stationSource")}</a>
       </div>
