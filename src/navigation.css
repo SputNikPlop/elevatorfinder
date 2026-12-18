@@ -69,6 +69,7 @@ a { color: var(--accent); }
 }
 .brand-name { font-size: clamp(1rem, 4.4vw, 1.35rem); font-weight: 800; letter-spacing: -.045em; }
 .brand-mark { inline-size: 1.8rem; block-size: 1.8rem; }
+.brand-mark svg { inline-size: 1.25rem; block-size: 1.25rem; }
 .brand-name span { color: #a9552b; }
 .header-tools { display: flex; align-items: center; gap: .3rem; margin-inline-start: auto; }
 .language-select, .install-action {
@@ -610,29 +611,27 @@ footer { padding: 1rem var(--gutter); color: var(--muted); font-size: .8125rem; 
 .trip-step .station-briefing { border: 0; padding: 0; margin-block: .8rem .45rem; }
 .trip-step .briefing-guide h3 { font-size: 1.4rem; }
 .trip-model-toggle {
-  display: grid; grid-template-columns: minmax(0, 1fr); align-items: center;
-  inline-size: 100%; padding: 0; overflow: hidden; margin-block: .65rem;
+  display: grid; grid-template-columns: clamp(7.5rem, 31%, 11rem) minmax(0, 1fr); align-items: stretch;
+  inline-size: 100%; min-block-size: 8rem; padding: 0; overflow: hidden; margin-block: .65rem;
   border: 1px solid var(--line); border-radius: .7rem; background: var(--surface);
   color: var(--ink); text-align: start; font: inherit; cursor: pointer;
 }
+.trip-model-toggle .station-poster { block-size: 100%; background: #eaf3ed; }
+.trip-model-toggle .station-poster img { block-size: 100%; aspect-ratio: auto; object-fit: cover; object-position: center; }
 .trip-model-toggle:hover { border-color: var(--accent); }
 .trip-model-toggle:hover .briefing-toggle { background: var(--accent-hover); }
 .trip-model-caption {
-  display: flex; align-items: center; gap: .45rem; flex-wrap: wrap;
-  justify-content: space-between; padding: .55rem .65rem;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  gap: .6rem; min-inline-size: 0; padding: .7rem .9rem;
 }
-.trip-model-caption strong { font-size: 1rem; letter-spacing: -.02em; }
+.trip-model-caption strong { font-size: clamp(1rem, 3.7vw, 1.2rem); line-height: 1.25; letter-spacing: -.02em; }
 .trip-model-caption .briefing-toggle {
-  margin: 0; font-size: .92rem; justify-content: center; padding-inline: .75rem; gap: .4rem;
-}
-@media (min-width: 660px) {
-  .trip-model-toggle { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
-  .trip-model-caption { flex-direction: column; gap: .9rem; }
-  .trip-model-caption strong { font-size: 1.35rem; }
+  margin: 0; font-size: .86rem; justify-content: center; padding-inline: .7rem; gap: .4rem;
 }
 @media (max-width: 374px) {
-  .trip-model-caption { justify-content: center; }
-  .trip-model-caption .briefing-toggle { flex: 1 1 100%; }
+  .trip-model-toggle { grid-template-columns: 6.5rem minmax(0,1fr); }
+  .trip-model-caption { padding-inline: .6rem; }
+  .trip-model-caption .briefing-toggle { font-size: .78rem; }
 }
 .trip-step .metro-directory { margin-block: .5rem 0; }
 .trip-step .metro-group { font-size: .95rem; }

@@ -149,8 +149,14 @@ function LiftRide({lift,journey}) {
   }
   const adjust = action=>scene.current?.adjust(action);
   return <>
+    {!outage && <nav className="ride-stepper" aria-label={t("guide.steps")}>
+      {["walk","lift","arrive"].map((step,index)=><button type="button" key={step}
+        aria-current={stage===index ? "step" : undefined} onClick={()=>seek(index)}>
+        <span aria-hidden="true">{index+1}</span>{t("rideStep."+step)}
+      </button>)}
+    </nav>}
     <div className="guide-stage">
-      <canvas ref={canvas} hidden={failed} tabIndex={0} aria-label={t("guide.controls")} onKeyDown={e=>{
+      <canvas ref={canvas} hidden={failed} tabIndex={0} aria-label={t("diagram.controls")} onKeyDown={e=>{
         const action = {ArrowLeft:"left",ArrowRight:"right","+":1.25,"=":1.25,"-":.8}[e.key];
         if (action) { e.preventDefault(); adjust(action); }
       }}/>

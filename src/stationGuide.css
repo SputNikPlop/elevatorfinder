@@ -42,6 +42,22 @@ body:has(.station-viewer[open]) { overflow: hidden; }
   inline-size: min(100%, 50rem); block-size: 100dvh;
   padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
 }
+.station-viewer.lift-viewer[open] { grid-template-rows: auto auto auto minmax(12rem, 1fr) auto; }
+.ride-stepper {
+  display: grid !important; grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: .3rem !important; padding: .15rem .75rem .65rem !important;
+  border-bottom: 1px solid #e4ede7;
+}
+.station-viewer .ride-stepper button {
+  gap: .35rem; min-width: 0; min-height: 42px; border: 0; border-radius: .75rem;
+  color: #506c63; background: #f2f6f2; font-size: .82rem; white-space: nowrap;
+}
+.station-viewer .ride-stepper button span {
+  display: grid; place-items: center; flex: none; width: 1.35rem; height: 1.35rem;
+  border-radius: 50%; background: #dce8e1; font-size: .74rem;
+}
+.station-viewer .ride-stepper button[aria-current="step"] { color: white; background: var(--accent); }
+.station-viewer .ride-stepper button[aria-current="step"] span { color: var(--accent); background: white; }
 .station-viewer button {
   min-inline-size: 44px; min-block-size: 44px; border: 0; background: transparent;
   color: var(--ink); border-radius: .75rem; font-weight: 650; padding: .35rem;
@@ -63,7 +79,7 @@ body:has(.station-viewer[open]) { overflow: hidden; }
 .station-viewer nav [aria-current] { color: var(--accent); border-color: currentColor; }
 .guide-stage {
   position: relative; overflow: hidden; isolation: isolate; min-inline-size: 0;
-  background: radial-gradient(ellipse at top,#f3f8f5,#d6e4de);
+  background: radial-gradient(ellipse at 50% 45%,#f8fbf8,#e4eee9);
 }
 .guide-stage canvas { position: absolute; inset: 0; display: block; inline-size: 100%; block-size: 100%; touch-action: none; cursor: grab; }
 .guide-stage canvas:focus-visible { outline-offset: -4px; }
@@ -94,6 +110,9 @@ body:has(.station-viewer[open]) { overflow: hidden; }
   border: 6px solid transparent; border-top-color: #123e38;
 }
 .guide-panel { padding: .9rem 1rem; align-self: center; }
+.lift-viewer .guide-panel { align-self: stretch; border-top: 1px solid #e0e9e3; background: #fff; }
+.lift-viewer .guide-panel > strong { display: block; font-size: 1.05rem; color: var(--accent); }
+.lift-viewer .guide-panel p { font-size: 1rem; font-weight: 650; }
 .guide-status { color: var(--muted); font-size: .84rem; }
 .guide-status.working { color: var(--accent); }
 .guide-status.outage { color: #983615; }
@@ -140,6 +159,8 @@ body:has(.station-viewer[open]) { overflow: hidden; }
   .guide-panel p { font-size: .91rem; min-height: 0; }
   .guide-stage small { display: none; }
   .guide-fallback { grid-row: 2; }
+  .station-viewer.lift-viewer[open] { grid-template-rows: auto 1fr; }
+  .lift-viewer .ride-stepper { display: none !important; }
 }
 
 .metro-directory { margin-block: .75rem; }

@@ -29,62 +29,76 @@ export function blocks(parent, geometry, build) {
   return mesh;
 }
 
-// The same traveler accompanies the elevator walkthrough and room previews.
-// Limb indices are optional for scenes showing the traveler at rest.
+// The parent and stroller travel as one object through the station and lift.
+// Keep both inside the cabin footprint, with the stroller facing local +Z.
 export function createTraveler(scene) {
-  const navy = 0x18263f, jacket = 0xff6725, skin = 0xffc18e, hair = 0x402c37;
+  const navy = 0x17364a, coat = 0xe76c45, skin = 0xffc18e;
+  const stroller = 0x087964, canopy = 0xffd978, wheel = 0x263d43;
+  const rider = new T.Group();
+  scene.add(rider);
   const limbs = [];
-  const rider = blocks(scene, new RoundedBoxGeometry(1,1,1,2,.18), box => {
+  const figure = blocks(rider, new RoundedBoxGeometry(1,1,1,2,.18), box => {
     let count = 0;
     function part(...args) {
       box(...args);
       return count++;
     }
-    part(jacket, 0,.695,0, .59,.54,.43);
-    part(0xffdf74, 0,.885,.02, .63,.135,.47);
-    part(navy, 0,.69,-.275, .49,.52,.23);
-    part(0x23a7aa, 0,.65,-.39, .39,.27,.1);
-    part(0xffda65, 0,.69,-.445, .14,.055,.025);
-    // Oversized face, fringe, and a short visor so the eyes stay visible from above.
-    part(hair, 0,1.275,-.07, .875,.71,.65);
-    part(skin, 0,1.245,.11, .82,.625,.59);
-    part(hair, -.22,1.49,.39, .21,.13,.075);
-    part(jacket, 0,1.64,0, .95,.305,.86);
-    part(0xf04b18, 0,1.525,.422, .91,.085,.245);
-    part(0xffdc71, 0,1.81,0, .15,.07,.15);
-    part(0xfff3d9, 0,1.66,.434, .17,.125,.03);
-    part(hair, 0,1.155,.41, .092,.036,.025);
+    // The face is visible from the usual elevated camera angle.
+    part(navy, 0,1.46,-.38, .46,.49,.43);
+    part(skin, 0,1.43,-.12, .39,.39,.34);
+    part(navy, 0,1.67,-.29, .48,.16,.43);
+    part(coat, 0,.91,-.34, .48,.67,.38);
+    part(0xffe9a0, 0,.98,-.135, .32,.12,.045);
     for (const s of [-1,1]) {
-      part(navy, s*.185,1.27,.41, .096,.136,.034);
-      part(0xffffff, s*.185-.013,1.305,.43, .038,.04,.012);
-      part(0xff8273, s*.28,1.163,.405, .115,.061,.023);
-      part(skin, s*.425,1.215,.17, .105,.16,.17);
-      const leg = part(navy, s*.147,.3,0, .24,.39,.26);
-      part(0xfff5de, s*.147,.092,.045, .265,.18,.365);
-      const arm = part(jacket, s*.356,.7,0, .185,.34,.29);
-      part(skin, s*.356,.505,.015, .16,.16,.205);
+      part(navy, s*.11,1.45,.065, .045,.06,.018);
+      const leg = part(navy, s*.13,.36,-.34, .18,.57,.23);
+      part(0xffffff, s*.13,.08,-.28, .21,.12,.32);
+      const arm = part(coat, s*.3,.98,0, .15,.18,.62);
+      part(skin, s*.3,.91,.31, .13,.11,.13);
       limbs.push({leg,arm,s});
     }
+    // Open handle, frame, basket and sun hood make the stroller readable.
+    for (const s of [-1,1]) {
+      part(wheel, s*.37,.37,.56, .055,.69,.055);
+      part(wheel, s*.35,.64,.35, .055,.54,.055);
+      part(stroller, s*.33,.47,.85, .065,.45,.065);
+      part(wheel, s*.32,.24,.93, .055,.3,.055);
+    }
+    part(wheel, 0,.88,.31, .72,.065,.065);
+    part(stroller, 0,.54,.76, .72,.32,.68);
+    part(canopy, 0,.83,.68, .79,.12,.56);
+    part(canopy, 0,.68,1.01, .79,.3,.12);
+    part(navy, 0,.24,.68, .65,.12,.58);
   });
   rider.name = "preview";
-  rider.frustumCulled = false;
-  const rest = Array.from({length:rider.count}, (_, i) => {
+  figure.frustumCulled = false;
+  const wheels = new T.Group();
+  const tyre = new T.CylinderGeometry(.18,.18,.075,12);
+  const tyreMaterial = new T.MeshLambertMaterial({color:wheel});
+  for (const z of [.5,.86]) for (const x of [-.39,.39]) {
+    const disc = new T.Mesh(tyre,tyreMaterial);
+    disc.rotation.z = Math.PI/2;
+    disc.position.set(x,.18,z);
+    wheels.add(disc);
+  }
+  rider.add(wheels);
+  const rest = Array.from({length:figure.count}, (_, i) => {
     const matrix = new T.Matrix4();
-    rider.getMatrixAt(i,matrix);
+    figure.getMatrixAt(i,matrix);
     return matrix;
   });
   const pose = new T.Matrix4(), pivot = new T.Matrix4();
   function swing(index, y, angle) {
     pose.makeRotationX(angle).multiply(pivot.makeTranslation(0,-y,0));
     pose.premultiply(pivot.makeTranslation(0,y,0));
-    for (const i of [index,index+1]) rider.setMatrixAt(i, pivot.multiplyMatrices(pose,rest[i]));
+    for (const i of [index,index+1]) figure.setMatrixAt(i, pivot.multiplyMatrices(pose,rest[i]));
   }
   function step(stride) {
     for (const {leg,arm,s} of limbs) {
       swing(leg,.48,s*stride*.55);
       swing(arm,.835,-s*stride*.54);
     }
-    rider.instanceMatrix.needsUpdate = true;
+    figure.instanceMatrix.needsUpdate = true;
   }
   return {rider,step};
 }
