@@ -36,14 +36,17 @@ This record catches up on work through December 18, 2026. Dates below follow the
 
 ## December 18 — Elego name and stroller preview
 
+- Merged the 3D station and elevator guide and added contributor credits to the GitHub Pages app.
 - Renamed the visible app and install label to Elego / 엘리고. The GitHub repository and Pages URL remain the same.
 - Replaced the small 3D traveler with a person pushing a stroller in station and elevator previews.
 - Added three tappable ride steps and made the train door and route instructions easier to scan.
 - Reduced visual clutter in the 3D background and made station guide preview cards more compact.
+- Added a 2× playback button to the stroller walkthrough; tapping it again returns to normal speed. Verified the control on the published site after the Pages deployment.
+- The app passed 111 code tests, 18 interface tests, and a production build before publication.
 
 ## Research for the next session
 
 - [Seoul Metro station maps](https://www.data.go.kr/data/15004974/fileData.do) show layouts, elevators, exits, transfer passages, and restrooms. They can support a more visual route guide, but exact sign arrows and walking distances are not available as structured data in the sources checked so far.
-- Seoul's [nursing room API](https://data.seoul.go.kr/dataList/OA-22737/A/1/datasetView.do) includes floor, detailed location, gate side, stroller access, hours, and diaper-changing facilities. Its [restroom API](https://data.seoul.go.kr/dataList/OA-22726/A/1/datasetView.do) includes floor, detailed location, gate side, and wheelchair access. These are research findings; the app does not display them yet.
+- Seoul's [nursing room API](https://data.seoul.go.kr/dataList/OA-22737/A/1/datasetView.do) includes floor, detailed location, gate side, stroller access, hours, and diaper-changing facilities; the app now has a nursing room search. Its [restroom API](https://data.seoul.go.kr/dataList/OA-22726/A/1/datasetView.do) includes floor, detailed location, gate side, and wheelchair access. Restrooms are not displayed yet.
 - The [fare-gate dataset](https://data.seoul.go.kr/dataList/OA-13294/F/1/datasetView.do) counts elevator and accessible gates by station but does not identify which gate connects to a particular elevator. For 성신여대입구역, verify the correct gate and its approach against the station map and on-site evidence before adding a turn-by-turn instruction. The [Seongbuk local archive](https://archive.sb.go.kr/folder/123) has a photo of an accessible gate at that station.
 - Step-free transfer corridors and the exact closest street elevator for every origin and destination remain unverified. Do not infer a complete accessible route from elevator presence alone.
