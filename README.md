@@ -167,6 +167,12 @@ ElevatorFinder is still in its early stages.
 
 If you find incorrect station information, have accessibility data to contribute, or want to help improve the project, feel free to open an Issue or Pull Request.
 
+### Contributors
+
+- [chococappucino](https://github.com/chococappucino) — project creator
+- [imSlicedBread](https://github.com/imSlicedBread)
+- [SputNikPlop](https://github.com/SputNikPlop)
+
 ### Interface languages
 
 ElevatorFinder defaults to Korean and remembers the selected language in the current browser. English suggestions include independently matched station and tollgate labels alongside the Korean names. The station lookup accepts English station names through these suggestions. Addresses, directions, and place names without a matching English label appear as supplied by their providers.

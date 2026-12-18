@@ -9,6 +9,7 @@ export default {
   "install.ios": "In Safari, open Share and tap Add to Home Screen. Turn on Open as Web App if shown, then tap Add.",
   "app.tagline": "Easier trips with kids",
   "app.footer": "ElevatorFinder · Making subway trips easier",
+  "app.contributors": "Contributors:",
   "search.mode": "Search mode",
   "stationTrip.tab": "Station to station",
   "stationTrip.intro": "Follow each step from a street elevator to the platforms, transfer, and destination exit.",

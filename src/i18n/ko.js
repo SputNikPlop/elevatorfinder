@@ -9,6 +9,7 @@ export default {
   "install.ios": "Safari에서 공유를 열고 홈 화면에 추가를 선택하세요. 웹 앱으로 열기가 보이면 켠 뒤 추가를 누르세요.",
   "app.tagline": "아이와 함께 가는 길, 조금 더 편하게",
   "app.footer": "내릴자리 · 이동이 조금 더 쉬워지도록",
+  "app.contributors": "함께 만든 사람들:",
   "search.mode": "검색 종류",
   "stationTrip.tab": "역에서 역까지",
   "stationTrip.intro": "출입구에서 승강장, 환승, 도착 출입구까지 순서대로 안내해요.",
