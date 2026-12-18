@@ -123,6 +123,8 @@ body:has(.station-viewer[open]) { overflow: hidden; }
 }
 .guide-playback button { font-size: .86rem; border-radius: 2rem; }
 .guide-playback button:nth-child(2) { min-width: 6rem; }
+.guide-playback .speed-toggle { min-width: 3.1rem; border-left: 1px solid #e0e9e3; border-radius: 0 2rem 2rem 0; font-weight: 800; }
+.guide-playback .speed-toggle[aria-pressed="true"] { color: white; background: var(--accent); }
 .guide-playback button:disabled { opacity: .35; }
 .guide-actions { display: flex; gap: .45rem; }
 .guide-actions button { flex: 1; background: var(--accent); color: white; }

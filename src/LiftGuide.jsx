@@ -100,6 +100,7 @@ function LiftRide({lift,journey}) {
   const [ready,setReady] = useState(false);
   const [failed,setFailed] = useState(false);
   const [playing,setPlaying] = useState(()=>!matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [speed,setSpeed] = useState(1);
   const outage = lift.facility?.operating === false;
   const layout = guideLayout(lift);
   const [descending,setDescending] = useState(()=>startsDown(lift,journey,
@@ -128,7 +129,7 @@ function LiftRide({lift,journey}) {
     if (!ready || failed) return;
     let frame, last;
     function draw(now) {
-      if (last != null) time.current = Math.min(walkMs+rideMs,time.current+now-last);
+      if (last != null) time.current = Math.min(walkMs+rideMs,time.current+(now-last)*speed);
       last = now;
       const p = time.current;
       const walk = p < walkMs;
@@ -141,7 +142,7 @@ function LiftRide({lift,journey}) {
     }
     draw(performance.now());
     return ()=>cancelAnimationFrame(frame);
-  },[ready,failed,playing,descending,stage,outage]);
+  },[ready,failed,playing,descending,stage,outage,speed]);
   function seek(step) {
     pause();
     time.current = [0,walkMs,walkMs+rideMs][step];
@@ -181,6 +182,8 @@ function LiftRide({lift,journey}) {
             {t(playing?"guide.pause":stage===2?"guide.replay":"guide.play")}
           </button>
           <button type="button" aria-label={t("guide.next")} disabled={stage===2} onClick={()=>seek(stage+1)}>›</button>
+          <button type="button" className="speed-toggle" aria-label={t("guide.doubleSpeed")}
+            aria-pressed={speed===2} onClick={()=>setSpeed(speed===2?1:2)}>2×</button>
         </div>}
       </>}
     </div>

@@ -301,6 +301,7 @@ export default {
   "guide.next": "다음 단계",
   "guide.pause": "일시 정지",
   "guide.play": "재생",
+  "guide.doubleSpeed": "2배속 재생",
   "guide.replay": "다시 보기",
   "guide.minus": "축소",
   "guide.plus": "확대",
