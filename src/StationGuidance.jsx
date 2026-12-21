@@ -33,8 +33,8 @@ function DirectionRow({ group, line, role, detail }) {
     );
   }
   let instruction;
-  if (role && door && rows[0].operating === true) {
-    const text = t(role === "exit" ? "station.alightDoor" : "station.boardDoor", { direction: label, door });
+  if (role === "exit" && door && rows[0].operating === true) {
+    const text = t("station.alightDoor", { direction: label, door });
     const [before, after] = text.split(door);
     instruction = <>{before}<b className="door-code">{door}</b>{after}</>;
   }

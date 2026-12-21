@@ -29,6 +29,7 @@ import {
   transferKey,
 } from "./routeModel.js";
 import { stationTripOptions, groundElevators, hyehwaApproach, resolveStationQuery } from "./stationTripModel.js";
+import { boardingPosition } from "./boardingPosition.js";
 import FacilityRow from "./FacilityRow.jsx";
 import SuggestionInput from "./SuggestionInput.jsx";
 
@@ -241,7 +242,26 @@ function StreetDetails({ station, result }) {
   );
 }
 
-function TransferGuide({ transfer, elevatorData, movement }) {
+function BoardingPosition({ leg, elevatorData }) {
+  const { language, t } = useLanguage();
+  const position = boardingPosition(leg, elevatorData);
+  const station = stationLabel(position.station, language, t);
+  return (
+    <div className="trip-boarding-position">
+      <strong>{t("stationTrip.boardingPosition", { station })}</strong>
+      {position.status === "candidate" ? (
+        <p>{t("stationTrip.boardingCandidate", { door: position.doors[0] })}</p>
+      ) : position.status === "multiple" ? (
+        <p>{t("stationTrip.boardingMultiple", { doors: position.doors.join(" / ") })}</p>
+      ) : (
+        <p>{t(position.status === "conflict" ? "stationTrip.boardingConflict" : "stationTrip.boardingUnknown")}</p>
+      )}
+      {position.status === "candidate" && <small>{t("stationTrip.trainLayoutUnverified")}</small>}
+    </div>
+  );
+}
+
+function TransferGuide({ transfer, elevatorData, movement, nextLeg }) {
   const { t, language } = useLanguage();
   const paths = Array.isArray(movement?.paths) ? movement.paths : [];
   const { station, fromLine, toLine, previousStation, nextStation } = transfer;
@@ -258,6 +278,7 @@ function TransferGuide({ transfer, elevatorData, movement }) {
       <SignCue label={t("stationTrip.signTransfer", { line: to })}
         detail={t("stationTrip.signDirection", { station: stationLabel(nextStation, language, t) })} />
       <PlatformLocations station={station} line={toLine} result={departing} nextStation={nextStation} role="entry" transfer />
+      {nextLeg && <BoardingPosition leg={nextLeg} elevatorData={elevatorData} />}
       <TripModel station={station} journey={transfer} facilities={facilities} />
       <div className="trip-map-pair">
         <StationMap station={station} line={fromLine} />
@@ -355,6 +376,7 @@ export function TripGuide({ trip, onRoute, busy }) {
             detail={firstDirection ? t("stationTrip.signDirection", { station: stationLabel(firstDirection, language, t) }) : undefined} />
           {departure?.facilities?.length > 0 && <StreetDetails station={from} result={startStreet} />}
           <PlatformLocations station={from} line={firstLine} result={departure} nextStation={firstDirection} role="entry" />
+          <BoardingPosition leg={rail[0]} elevatorData={elevatorData} />
           <TripModel station={fromName} journey={departureJourney} facilities={startFacilities} />
           <StationMap station={from} line={firstLine} />
           <RoomList station={fromName} journey={departureJourney} facilities={startFacilities} />
@@ -391,6 +413,7 @@ export function TripGuide({ trip, onRoute, busy }) {
                   transfer={transfer}
                   elevatorData={elevatorData}
                   movement={transferData[transferKey(transfer)]}
+                  nextLeg={rail[i + 1]}
                 />
               )}
             </Fragment>

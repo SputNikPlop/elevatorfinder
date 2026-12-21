@@ -53,6 +53,9 @@ describe("rider-facing instructions", () => {
     };
     const { container } = show(<TripGuide trip={trip} />);
     const arrival = container.querySelector(".trip-guide-list > li:last-child");
+    const departure = container.querySelector(".trip-guide-list > li:first-child");
+    expect(departure.querySelector(".trip-boarding-position")).toHaveTextContent("6-1");
+    expect(departure.querySelector(".trip-platform")).not.toHaveTextContent("Board at 3-4");
     expect(arrival.querySelector(".trip-platform")).toHaveTextContent("Toward Konkuk Univ. · Get off at 4-4");
     expect(arrival.querySelector(".trip-platform")).not.toHaveTextContent("7-1");
     expect(arrival.querySelector(".trip-platform")).toHaveTextContent("2F-3F");
@@ -88,7 +91,8 @@ describe("rider-facing instructions", () => {
     const [arriving, departing] = container.querySelectorAll(".trip-platform");
     expect(arriving).toHaveTextContent("충무로 방면 6-1에서 내리세요");
     expect(arriving).not.toHaveTextContent("4-4");
-    expect(departing).toHaveTextContent("을지로4가 방면 10-4에서 타세요");
+    expect(departing).toHaveTextContent("을지로4가 방면10-4");
+    expect(departing).not.toHaveTextContent("에서 타세요");
     expect(departing).not.toHaveTextContent("청구 방면");
     expect(departing.querySelector(".group-concourse")).toHaveTextContent("6·7번 출입구 사이");
     expect(departing.querySelector(".group-concourse")).toHaveTextContent("B1-B4");
