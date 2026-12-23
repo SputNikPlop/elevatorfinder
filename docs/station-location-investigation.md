@@ -20,6 +20,10 @@ Automated check on 2026-12-23 UTC. This checked the **record associations and pr
 
 No evidence in this audit shows that the app deliberately chose a **random station**. The known errors are the use of the boarding station for an arrival recommendation and conflicting or misinterpreted source fields. A mistaken station/line mapping remains possible for an individual route and needs a trip-specific trace.
 
+### 약수 → 고려대 clarification
+
+The rider clarified that their dot-marked observation was at **고려대**, the arrival station. For this trip, `4-4` is the source-reported location of the **약수 Line 6 platform-access lift**; the source-reported arrival lift at 고려대 is `월곡 방면3-2`. The rider said the 고려대 lift was not at `4-4`. This does not establish whether the actual 고려대 location is `3-2`; the dot-marked position is not available in the project notes. The trip screen now names the arrival station beside its boarding-position suggestion, places that suggestion first, and separately labels the departure-station lift. The mistaken 약수 dispute flag was removed.
+
 ## How to repeat
 
 Run `node scripts/auditStationLocations.mjs` for the saved inventory. With `SEOUL_API_KEY` configured locally, run `node scripts/auditLiveElevators.mjs` to refresh the official comparison. Both CSV files include a `physical_location_verified` column set to `no`; only dated, on-site evidence should change that.

@@ -2,6 +2,7 @@ import { useLanguage } from "./i18n/LanguageProvider.jsx";
 import { directionGroups, directionLabel, groupFacilities } from "./elevatorPresentation.js";
 import { selectDirectionalElevators } from "./elevatorDirection.js";
 import { directionTerminus } from "./subwayNetwork.js";
+import { stationLabel } from "./stationGuides.js";
 import { elevatorLookupLine, lineLabel, normalizeStationName } from "./routeModel.js";
 import { planFor } from "./stationPlans.js";
 import FacilityRow from "./FacilityRow.jsx";
@@ -62,7 +63,9 @@ export function PlatformLocations({ station, line, result, nextStation, previous
   const { language, t } = useLanguage();
   const name = normalizeStationName(station?.name || station);
   const action = role || (previousStation ? "exit" : "entry");
-  const title = lineLabel(line, language) + " · " + t("station.role." + action);
+  const title = action === "entry"
+    ? t("stationTrip.platformAccessAt", { station: stationLabel(name, language, t), line: lineLabel(line, language) })
+    : lineLabel(line, language) + " · " + t("station.role." + action);
   const named = line && !elevatorLookupLine(line);
   if (!result && !named) {
     return <div className="trip-platform"><h4>{title}</h4><p role="status">{t("station.checking")}</p></div>;

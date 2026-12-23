@@ -39,6 +39,30 @@ const ddp5 = report(
 );
 
 describe("rider-facing instructions", () => {
+  it("labels the arrival boarding number separately from the departure-station lift", () => {
+    const trip = {
+      from: "약수", to: "고려대", transferData: {}, groundData: {},
+      route: { legs: [leg("6호선", "약수", "청구", "신당", "동묘앞", "창신", "보문", "안암", "고려대")] },
+      elevatorData: {
+        [stopKey("약수", "6")]: report(record("6", "청구 방면4-4", "B2-B3", {
+          id: "y-2", name: "승강기)엘리베이터-약수(6) 내부2",
+        })),
+        [stopKey("고려대", "6")]: report(record("6", "월곡 방면3-2", "B1-B4", {
+          id: "k-2", name: "승강기)엘리베이터-고려대 내부2",
+        })),
+      },
+    };
+    const { container } = show(<TripGuide trip={trip} />, "ko");
+    const departure = container.querySelector(".trip-guide-list > li:first-child");
+    const boarding = departure.querySelector(".trip-boarding-position");
+    const platform = departure.querySelector(".trip-platform");
+    expect(boarding).toHaveTextContent("고려대역 엘리베이터 가까운 승차 위치3-2");
+    expect(boarding).not.toHaveTextContent("4-4");
+    expect(platform).toHaveTextContent("약수역에서 6호선 승강장으로 가는 엘리베이터");
+    expect(platform).toHaveTextContent("4-4");
+    expect(boarding.compareDocumentPosition(platform) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("gives a single Seongsu exit instruction beside its 3D station and adjusts the street summary", () => {
     const trip = {
       from: "혜화", to: "성수", transferData: {},
@@ -142,7 +166,7 @@ describe("rider-facing instructions", () => {
   it("never attributes a different operator's record to a named line", () => {
     const { container } = show(<PlatformLocations station="강남" line="신분당선" nextStation="신논현"
       result={report(record("2", "교대 방면3-4", "B2-B1"))} />, "ko");
-    expect(container).toHaveTextContent("신분당선 · 타는 승강장");
+    expect(container).toHaveTextContent("강남역에서 신분당선 승강장으로 가는 엘리베이터");
     expect(container).toHaveTextContent("이 노선은 데이터 없음");
     expect(container).not.toHaveTextContent(/호선|3-4/);
   });

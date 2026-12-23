@@ -375,8 +375,8 @@ export function TripGuide({ trip, onRoute, busy }) {
           <SignCue label={t("stationTrip.signTrain", { line: lineLabel(firstLine, language) })}
             detail={firstDirection ? t("stationTrip.signDirection", { station: stationLabel(firstDirection, language, t) }) : undefined} />
           {departure?.facilities?.length > 0 && <StreetDetails station={from} result={startStreet} />}
-          <PlatformLocations station={from} line={firstLine} result={departure} nextStation={firstDirection} role="entry" />
           <BoardingPosition leg={rail[0]} elevatorData={elevatorData} />
+          <PlatformLocations station={from} line={firstLine} result={departure} nextStation={firstDirection} role="entry" />
           <TripModel station={fromName} journey={departureJourney} facilities={startFacilities} />
           <StationMap station={from} line={firstLine} />
           <RoomList station={fromName} journey={departureJourney} facilities={startFacilities} />
