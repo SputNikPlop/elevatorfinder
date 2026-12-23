@@ -74,7 +74,7 @@ export function RoomList({station,journey,facilities}) {
 }
 
 // Keep Korean equipment IDs and sign text in the expanded location rows.
-export default function StationDirectory({ name, line, previousStation, paths = [], facilities = [] }) {
+export default function StationDirectory({ name, line, previousStation, paths = [], facilities = [], showGuide = true }) {
   const { t,language } = useLanguage();
   const station = normalizeStationName(name);
   const entry = Object.hasOwn(directory, station) ? directory[station] : null;
@@ -85,7 +85,7 @@ export default function StationDirectory({ name, line, previousStation, paths = 
     ? facilities.filter(f => !f.line || f.line === line)
     : facilities);
   const inventory = line ? records.filter(r => r.line === line) : records;
-  if (!entry && !records.length && !routes.length) return <PlanOnlyPreview station={station} line={line}/>;
+  if (!entry && !records.length && !routes.length) return showGuide ? <PlanOnlyPreview station={station} line={line}/> : null;
   const guides = station === "혜화" ? [] : availableGuides(inventory);
   const outages = facilities.filter(f=>f.operating===false && (!line || !f.line || f.line===line));
   return <div className="metro-directory">
@@ -98,9 +98,9 @@ export default function StationDirectory({ name, line, previousStation, paths = 
         <strong>{t("elevator.outage")}</strong> · {f.line && t("line.title",{line:f.line})+" · "}{label}
       </div>;
     })}
-    {guides.length > 0 && <LiftGuide key={station+"-"+line} guides={guides}
+    {showGuide && guides.length > 0 && <LiftGuide key={station+"-"+line} guides={guides}
       journey={line ? {previousStation,fromLine:line} : undefined} />}
-    {!guides.length && station!=="혜화" && <PlanOnlyPreview station={station} line={line} />}
+    {showGuide && !guides.length && station!=="혜화" && <PlanOnlyPreview station={station} line={line} />}
     {inventory.length > 0 && <ElevatorList station={station} records={inventory} remaining={remaining} />}
     <RoomList station={station} facilities={facilities} journey={line ? {previousStation,fromLine:line} : undefined}/>
     {routes.map(({label,steps}, i) => <details className="metro-group" key={i} lang="ko">

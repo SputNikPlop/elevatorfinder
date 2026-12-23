@@ -41,7 +41,8 @@ const ddp5 = report(
 describe("rider-facing instructions", () => {
   it("shows the destination elevator while telling the rider which train to take", () => {
     const trip = {
-      from: "약수", to: "고려대", transferData: {}, groundData: {},
+      from: "약수", to: "고려대", transferData: {},
+      groundData: { 고려대: report(record("6", "1번 출입구", "B1-1F")) },
       route: { legs: [leg("6호선", "약수", "청구", "신당", "동묘앞", "창신", "보문", "안암", "고려대")] },
       elevatorData: {
         [stopKey("약수", "6")]: report(record("6", "청구 방면4-4", "B2-B3", {
@@ -58,12 +59,14 @@ describe("rider-facing instructions", () => {
     const arrival = container.querySelector(".trip-guide-list > li:last-child");
     expect(departure.querySelector(".trip-boarding-position")).toBeNull();
     expect(ride.querySelector(".trip-boarding-position")).toHaveTextContent("내릴 역 고려대역 · 엘리베이터 위치3-2");
-    expect(arrival.querySelector(".trip-platform")).toHaveTextContent("3-2");
+    expect(arrival.querySelector(".trip-platform")).toBeNull();
+    expect(arrival).toHaveTextContent("이 역은 지상 엘리베이터까지 이어지는 3D 안내도가 아직 없어요");
+    expect(arrival.querySelector(".street-details")).toHaveAttribute("open");
     expect(departure.querySelector(".trip-platform")).toBeNull();
     expect(container).not.toHaveTextContent("4-4");
   });
 
-  it("gives a single Seongsu exit instruction beside its 3D station and adjusts the street summary", () => {
+  it("opens the arrival station's 3D exit layout without repeating its train-door instruction", () => {
     const trip = {
       from: "혜화", to: "성수", transferData: {},
       route: { legs: [leg("4호선", "혜화", "동대문", ddp), leg("2호선", ddp, "신당", "뚝섬", "성수")] },
@@ -91,12 +94,10 @@ describe("rider-facing instructions", () => {
     const secondRide = container.querySelector(".trip-guide-list > li:nth-child(4)");
     expect(secondRide.querySelector(".trip-boarding-position")).toHaveTextContent("Seongsu Station");
     expect(secondRide.querySelector(".trip-boarding-position")).toHaveTextContent("Elevator door records conflict");
-    expect(arrival.querySelector(".trip-platform")).toHaveTextContent("Toward Konkuk Univ. · Get off at 4-4");
-    expect(arrival.querySelector(".trip-platform")).not.toHaveTextContent("7-1");
-    expect(arrival.querySelector(".trip-platform")).toHaveTextContent("2F-3F");
-    const model = within(arrival).getByRole("button", { name: "Explore in 3D" });
+    expect(arrival.querySelector(".trip-platform")).toBeNull();
+    const model = within(arrival).getByRole("button", { name: /Arrival platform → street elevator/ });
     expect(model).toBeVisible();
-    expect(model).toHaveAccessibleDescription("Car 4 · Door 4");
+    expect(model).toHaveTextContent("View the 3D station layout");
     expect(arrival.querySelector(".lift-picker")).toBeNull();
     expect(arrival.querySelector(".lift-meta")).toBeNull();
     expect(container.querySelector(".trip-summary")).toHaveTextContent("1 subway transfer · No street elevator information for Seongsu Station.");
@@ -194,8 +195,7 @@ describe("rider-facing instructions", () => {
     };
     const { container } = show(<TripGuide trip={trip} />, "ko");
     const arrival = container.querySelector(".trip-guide-list > li:last-child");
-    expect(arrival).toHaveTextContent("9호선 · 내리는 승강장");
-    expect(arrival).toHaveTextContent("이 노선은 데이터 없음");
+    expect(arrival).toHaveTextContent("이 역은 지상 엘리베이터까지 이어지는 3D 안내도가 아직 없어요");
     expect(arrival).not.toHaveTextContent(/송정|설치 기록|엘리베이터 2곳/);
     expect(arrival.querySelector(".metro-lift")).toBeNull();
     expect(arrival.querySelector(".trip-model-toggle")).toBeNull();

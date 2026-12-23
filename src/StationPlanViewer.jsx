@@ -27,10 +27,10 @@ function PlanMarker({place,restricted}) {
 
 // A dense interchange cannot display every pin without overlapping. Keep
 // the numbers in sign order and scroll the chosen one into the visible row.
-function ExitRail({places,current,choose,outage,pointName}) {
+function ExitRail({places,current,choose,outage,pointName,liftExitsOnly=false}) {
   const {t}=useLanguage();
   const row=useRef(null);
-  const exits=places.filter(p=>p.exit);
+  const exits=places.filter(p=>p.exit && (!liftExitsOnly || p.lift && !p.closureOnMap && !outage(p)));
   useLayoutEffect(()=>{
     const el=row.current;
     if (!el) return;
@@ -115,17 +115,17 @@ function previewNote(model,route,journey,place) {
   return model.landmarkOnly ? "rooms.illustration" : "rooms.schematic";
 }
 
-export default function StationPlanViewer({station,line,toLine,plan,room,close,ride,startPoint,journey,facilities}) {
+export default function StationPlanViewer({station,line,toLine,plan,room,close,ride,boarding,startPoint,overviewAtStart=false,liftExitsOnly=false,journey,facilities}) {
   const {language,t}=useLanguage();
   const dialog=useRef(null), canvas=useRef(null), scene=useRef(null);
   const labels=useRef(new Map());
   const model=useMemo(()=>room && !plan?.rooms.some(([l])=>l===room.line)
     ? roomLandmark(room) : plan,[plan,room]);
   const {line:rail,id,door}=ride?.target?.outage ? {} : ride?.target || {};
-  const places=useMemo(()=>waypointsFor(model,{line:rail,id,door}),[model,rail,id,door]);
+  const places=useMemo(()=>waypointsFor(model,boarding || {line:rail,id,door}),[model,boarding,rail,id,door]);
   const [selected,setSelected]=useState(room ? "room-"+room.line : startPoint || "");
   const current=places.find(p=>p.id===selected);
-  const [floor,setFloor]=useState(()=>current && !current.hall ? current.floor : "");
+  const [floor,setFloor]=useState(()=>overviewAtStart ? "" : current && !current.hall ? current.floor : "");
   const reference=useMemo(()=>{
     if (floor) return roomReference(model,current);
     const lift=current?.lift || current?.nearby?.lift || current?.drawnLift;
@@ -271,7 +271,8 @@ export default function StationPlanViewer({station,line,toLine,plan,room,close,r
     </div>
     <div className={"guide-panel"+(route ? " room-walk-panel" : "")}>
       {!floor &&
-        <ExitRail places={places} current={current} choose={choose} outage={outage} pointName={pointName}/>}
+        <ExitRail places={places} current={current} choose={choose} outage={outage} pointName={pointName}
+          liftExitsOnly={liftExitsOnly}/>}
       {walking ? <WalkCue walk={walk} place={current}/> : <div role="status">
         <WaypointDetails place={current} plan={model} places={places} line={line} toLine={toLine} floor={floor} outage={outage}/>
         {(walk.blocked || (outage(current) && (current || !floor))) && <small className="guide-status outage">{t("guide.outage")}</small>}

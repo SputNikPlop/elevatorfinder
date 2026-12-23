@@ -634,6 +634,8 @@ footer { padding: 1rem var(--gutter); color: var(--muted); font-size: .8125rem; 
   .trip-model-caption .briefing-toggle { font-size: .78rem; }
 }
 .trip-step .metro-directory { margin-block: .5rem 0; }
+.arrival-exit-guide { display: grid; gap: .4rem; margin-block: .75rem; }
+.arrival-exit-guide > small { color: var(--muted); font-size: .8rem; }
 .trip-step .metro-group { font-size: .95rem; }
 .trip-map-open {
   display: flex; align-items: center; gap: .4rem; border: 0; padding: .45rem 0; background: none;

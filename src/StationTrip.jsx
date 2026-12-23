@@ -1,7 +1,9 @@
 import StationDirectory from "./StationDirectory.jsx";
-import { stationLabel } from "./stationGuides.js";
+import { guideChoices, stationElevators, stationLabel, tripLift } from "./stationGuides.js";
 import { planFor } from "./stationPlans.js";
 import StationPlanViewer from "./StationPlanViewer.jsx";
+import { StationPoster } from "./StationPreview.jsx";
+import { waypointsFor } from "./stationWaypoints.js";
 import StationMap from "./StationMap.jsx";
 import { PlatformLocations } from "./StationGuidance.jsx";
 import HyehwaBriefing from "./HyehwaBriefing.jsx";
@@ -217,14 +219,14 @@ function TripStops({stops,line}) {
   </details>;
 }
 
-function StreetDetails({ station, result }) {
+function StreetDetails({ station, result, initiallyOpen = false }) {
   const { t } = useLanguage();
   const exits = groundElevators(result);
   if (!exits.length || exits.some(f => f.operating === false)) {
     return <GroundLocations station={station} result={result} />;
   }
   return (
-    <details className="metro-group street-details">
+    <details className="metro-group street-details" open={initiallyOpen}>
       <summary>{t("stationTrip.streetCount", { count: exits.length })}</summary>
       <GroundLocations station={station} result={result} />
     </details>
@@ -247,6 +249,44 @@ function ArrivalElevatorBeforeBoarding({ leg, elevatorData }) {
       )}
     </div>
   );
+}
+
+function mappedArrivalExitPlan(station, line) {
+  const plan = planFor(station, line);
+  return plan && waypointsFor(plan).some(point => point.hall && point.lift && !point.closureOnMap)
+    ? plan : null;
+}
+
+function ArrivalExitGuide({ station, line, previousStation, leg, elevatorData, facilities }) {
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const plan = mappedArrivalExitPlan(station, line);
+  if (!plan) {
+    return <p className="trip-caution">{t("stationTrip.no3DExitRoute")}</p>;
+  }
+
+  const position = boardingPosition(leg, elevatorData, { requireSnapshotAgreement: true });
+  const records = stationElevators(station, elevatorData[stopKey(station, line)]?.facilities || []).records;
+  const choice = tripLift(guideChoices(records), line, { previousStation, fromLine: line });
+  const boarding = position.status === "candidate" && choice?.sign?.door === position.doors[0]
+    ? { line, id: choice.id, door: choice.sign.door } : undefined;
+  const startPoint = boarding && waypointsFor(plan, boarding).some(point => point.id === `boarding-${line}`)
+    ? `boarding-${line}` : `platform-${line}`;
+
+  return <div className="arrival-exit-guide">
+    <button type="button" className="trip-model-toggle" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <StationPoster image={`plan-${plan.id}`} />
+      <span className="trip-model-caption">
+        <strong>{t("stationTrip.exit3DTitle")}</strong>
+        <span className="briefing-toggle">{t("stationTrip.exit3DOpen")}</span>
+      </span>
+    </button>
+    <small>{t("stationTrip.exit3DHint")}</small>
+    {open && <StationPlanViewer station={station} line={line} plan={plan} boarding={boarding}
+      startPoint={startPoint} overviewAtStart liftExitsOnly
+      journey={{ fromLine: line, previousStation }} facilities={facilities}
+      close={() => setOpen(false)} />}
+  </div>;
 }
 
 function TransferGuide({ transfer, elevatorData, movement }) {
@@ -307,6 +347,7 @@ export function TripGuide({ trip, onRoute, busy }) {
   const toHeading = endpointHeading(to, language, t);
   const previousStation = rail.at(-1).stops?.at(-2) || rail.at(-1).start?.name;
   const arrivalBriefing = hyehwaApproach(rail.at(-1));
+  const hasArrival3D = Boolean(mappedArrivalExitPlan(toName, lastLine));
   const departure = elevatorData[stopKey(fromName, firstLine)];
   const arrival = elevatorData[stopKey(toName, lastLine)];
   // The whole-station request may return entrances on a different
@@ -397,14 +438,15 @@ export function TripGuide({ trip, onRoute, busy }) {
           {previousStation && <p className="previous-stop">{t("stationTrip.atPrevious", {
             station: directionLabel(normalizeStationName(previousStation), lastLine, language),
           })}</p>}
-          <PlatformLocations station={to} line={lastLine} result={arrival} previousStation={previousStation} role="exit" />
+          <ArrivalExitGuide station={toName} line={lastLine} previousStation={previousStation}
+            leg={rail.at(-1)} elevatorData={elevatorData} facilities={endFacilities} />
           {arrivalBriefing && <HyehwaBriefing streetFacilities={endStreet?.facilities}
             approach={arrivalBriefing} facilities={arrival?.facilities} />}
           <StationDirectory name={toName} line={lastLine} previousStation={previousStation}
-            paths={arrival?.paths} facilities={endFacilities} />
+            paths={arrival?.paths} facilities={endFacilities} showGuide={false} />
           {arrival?.facilities?.length > 0 && <>
             <SignCue label={t("stationTrip.signExit")} />
-            <StreetDetails station={to} result={endStreet} />
+            <StreetDetails station={to} result={endStreet} initiallyOpen={!hasArrival3D} />
           </>}
           <StationMap station={to} line={lastLine} />
         </li>
