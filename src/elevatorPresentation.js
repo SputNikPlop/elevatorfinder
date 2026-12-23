@@ -96,10 +96,6 @@ export function elevatorLocationParts(location, name, language = "ko", context =
     };
   }
   const [sign] = signs;
-  if (sign.disputed) return {
-    label: language === "en" ? "Platform elevator location needs checking" : "승강장 엘리베이터 위치 확인 필요",
-    door: "",
-  };
   if (sign.alternative) {
     const alternatives = [sign.door, sign.alternative].filter(Boolean).join(" / ");
     return { label: signLabel(sign, context.line, language) + " " + alternatives, door: "" };

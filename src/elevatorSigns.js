@@ -1,5 +1,4 @@
 import { adjacentStations, directionNeighbor, stationId } from "./subwayNetwork.js";
-import { disputedPlatformDoor } from "./fieldDisputes.js";
 
 const normalize = value => String(value ?? "").replace(/\s+/gu, " ").trim();
 
@@ -49,8 +48,7 @@ export function elevatorSigns(facility, context = {}) {
     if (station && line && !adjacentStations(station, line).includes(direction)) continue;
     const doors = segment.match(/\d+-\d+/gu) || [];
     const door = doors.length === 1 && /^(10|[1-9])-[1-4]$/u.test(doors[0]) ? doors[0] : "";
-    const disputed = disputedPlatformDoor(station, line, direction, door);
-    signs.push({ direction, printed, door: disputed ? "" : door, segment, ...(disputed && { disputed: true }) });
+    signs.push({ direction, printed, door, segment });
   }
   // An island lift may serve two directions. If the equipment name differs
   // from the installation-position field, retain the position field as

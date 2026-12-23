@@ -7,7 +7,6 @@ import { elevatorSigns } from "./elevatorSigns.js";
 import { directionGroups, facilityRole } from "./elevatorPresentation.js";
 import { selectDirectionalElevators } from "./elevatorDirection.js";
 import stationNames from "../server/seoulStationNames.js";
-import { disputedPlatformDoor } from "./fieldDisputes.js";
 
 export function guideStation(value) {
   const name = normalizeStationName(value);
@@ -53,7 +52,6 @@ function directions(place,line,station) {
     const label=printed.endsWith(suffix) ? printed.slice(0,-suffix.length).trim() : printed;
     const direction=directionNeighbor(station,line,label);
     if (!adjacentStations(station,line).includes(direction)) return null;
-    if (disputedPlatformDoor(station,line,direction,car+"-"+number)) return null;
     return {direction,car,number,door:car+"-"+number};
   });
   if (!parts.every(Boolean) || new Set(parts.map(p=>p.direction)).size !== parts.length) return [];

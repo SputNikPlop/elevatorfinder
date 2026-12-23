@@ -25,7 +25,3 @@ No evidence in this audit shows that the app deliberately chose a **random stati
 Run `node scripts/auditStationLocations.mjs` for the saved inventory. With `SEOUL_API_KEY` configured locally, run `node scripts/auditLiveElevators.mjs` to refresh the official comparison. Both CSV files include a `physical_location_verified` column set to `no`; only dated, on-site evidence should change that.
 
 Before publishing a door as physically checked, record the station, line, travel direction, equipment ID, floors served, train door marker, date, and a photo of the platform and elevator signs. The reported 사당, 신당, and 동대문역사문화공원 disagreements remain open for that check.
-
-## Rider report: 약수 Line 6 toward 청구
-
-On 2026-12-23, a rider reported that the app's `4-4` platform position did not match what they found at 약수. The saved installation row for equipment `2` and the live Seoul `SeoulMetroFaciInfo` row `승강기)엘리베이터-약수(6) 내부2` both say `청구 방면4-4`, with B2–B3 service. This rules out a random station match for this specific display, but agreement between two records does not verify the physical marker. The app now marks this one station/line/direction/door combination as disputed, suppresses `4-4` from the trip card and automatic guide, and asks the rider to check the station sign. The actual door remains unknown pending a photo or an operator correction.
