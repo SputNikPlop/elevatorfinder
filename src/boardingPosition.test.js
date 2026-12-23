@@ -50,3 +50,13 @@ test("missing, closed, multiple and conflicting data never become a single recom
   assert.equal(boardingPosition(leg(2, "신당", "상왕십리"), data("상왕십리", "2", lift("2", "왕십리 방면4-4", { name: "내부 3-2" }))).status, "conflict");
   assert.equal(boardingPosition(ride, data("성수", "2", lift("2", "환승통로 건대입구 방면4-4"))).status, "missing");
 });
+
+test("public trip guide requires the live door to agree with the station inventory", () => {
+  const ride = leg(4, "성신여대입구", "한성대입구", "혜화");
+  const base = lift("4", "동대문 방면3-4", { id: "hyehwa-2", name: "혜화 내부#2" });
+  const verified = data("혜화", "4", base);
+  const changed = data("혜화", "4", { ...base, location: "동대문 방면5-1" });
+  const option = { requireSnapshotAgreement: true };
+  assert.equal(boardingPosition(ride, verified, option).status, "candidate");
+  assert.equal(boardingPosition(ride, changed, option).status, "conflict");
+});

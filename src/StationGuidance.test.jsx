@@ -128,7 +128,7 @@ describe("rider-facing instructions", () => {
         record("2", "대림 방면3-2", "B2-B1", { name: "섬식 4-4 내부#2", operating: false }),
       )} />);
     expect(container.querySelectorAll(".door-report")).toHaveLength(1);
-    expect(container.querySelector("summary")).toHaveTextContent("3-2 (or 4-4, records differ)");
+    expect(container.querySelector("summary")).toHaveTextContent("4-4 (or 3-2, records differ)");
     expect(container.querySelector("summary .outage")).toBeVisible();
     expect(container).not.toHaveTextContent("Board at");
   });

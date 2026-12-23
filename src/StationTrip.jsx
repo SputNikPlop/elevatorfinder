@@ -244,7 +244,7 @@ function StreetDetails({ station, result }) {
 
 function BoardingPosition({ leg, elevatorData }) {
   const { language, t } = useLanguage();
-  const position = boardingPosition(leg, elevatorData);
+  const position = boardingPosition(leg, elevatorData, { requireSnapshotAgreement: true });
   const station = stationLabel(position.station, language, t);
   return (
     <div className="trip-boarding-position">

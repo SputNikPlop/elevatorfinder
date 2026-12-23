@@ -42,7 +42,9 @@ export function selectSeoulElevators(rows, name, line) {
     const statusText = String(row.USE_YN || "").trim().slice(0, 50);
     const operating = statusText === "사용가능" ? true
       : /사용불가|고장|중지|운행중단|보수|점검/.test(statusText) ? false : null;
-    return [String(row.STN_CD || "") + nameText + location, {
+    const id = [row.STN_CD || "", nameText, location].join("|");
+    return [id, {
+      id,
       name: nameText || "엘리베이터", ...(!nameText && { unnamed: true }),
       location, section, statusText, operating, line: stationLine(row),
     }];
@@ -113,7 +115,7 @@ export function createSeoulElevatorClient(key, fetchImpl = fetch) {
           const [sign] = elevatorSigns({ name: row.ELVTR_NM, location: row.INSTL_PSTN });
           if (sign?.alternative) {
             console.warn("[SeoulMetroFaciInfo] door mismatch", {
-              station: row.STN_NM, direction: sign.printed, nameDoor: sign.door, locationDoor: sign.alternative,
+              station: row.STN_NM, direction: sign.printed, nameDoor: sign.alternative, locationDoor: sign.door,
             });
           }
         }

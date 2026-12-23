@@ -16,7 +16,8 @@ function ElevatorRow({lift, showStatus}) {
     <summary>
       <span className="metro-signs">
         {signs.length ? signs.map(sign=>
-          <span key={sign.direction+sign.door}>{liftLabel(lift,sign,language,t)} <b>{sign.door}</b></span>
+          <span key={sign.direction+sign.door}>{liftLabel(lift,sign,language,t)} <b>{sign.door}{sign.conflict && sign.alternative ? ` / ${sign.alternative}` : ""}</b>
+            {sign.conflict && <small className="door-alert">{t("station.confirmDoor")}</small>}</span>
         ) : liftLabel(lift,null,language,t)}
       </span>
       <span className="metro-levels">{levels}

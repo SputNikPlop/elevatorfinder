@@ -48,8 +48,8 @@ test("street notation includes F1 and Korean ground labels without matching B1 o
   assert.equal(facilityRole({ location: "환승통로(1번 출구)", section: "B1-1F" }), "corridor");
 });
 
-test("prefer a reliable name door and preserve conflicting readings and closures", () => {
-  assert.deepEqual(elevatorLocationParts("대림 방면4-4", "섬식 3-2 내부#1"), { label: "대림 방면", door: "3-2" });
+test("preserve the installation-position door and expose conflicting name readings", () => {
+  assert.deepEqual(elevatorLocationParts("대림 방면4-4", "섬식 3-2 내부#1"), { label: "대림 방면 4-4 / 3-2", door: "" });
   assert.equal(elevatorLocationParts("대림 방면4-4", "1-2번 출구측 외부#1").door, "4-4");
   const records = [
     { location: "대림 방면4-4,문래 방면7-4", name: "섬식 3-2 내부#1", operating: true },
@@ -57,7 +57,7 @@ test("prefer a reliable name door and preserve conflicting readings and closures
   ];
   const groups = directionGroups(records);
   assert.equal(groups.length, 2);
-  assert.deepEqual(groups[0].doors, ["3-2", "4-4"]);
+  assert.deepEqual(groups[0].doors, ["4-4", "3-2"]);
   assert.deepEqual(groups[0].rows.map(r => r.operating), [true, false]);
   assert.deepEqual(groups[1].doors, ["7-4"]);
 });

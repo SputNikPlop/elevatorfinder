@@ -100,6 +100,17 @@ test("Sadang cannot use a Bangbae sign to recommend a door toward Nakseongdae", 
   }
 });
 
+test("a wrong-line or current-station label cannot become a directional door", () => {
+  const wrongLine = { line: "6", location: "신금호 방면5-3, 동대문역사문화공원 방면4-1" };
+  const self = { line: "2", location: "도림천 방면2-4" };
+  assert.deepEqual(selectDirectionalElevators([wrongLine], {
+    station: "청구", line: "6", nextStation: "약수",
+  }), { status: "undirected", facilities: [wrongLine], direction: "" });
+  assert.deepEqual(selectDirectionalElevators([self], {
+    station: "도림천", line: "2", nextStation: "신도림",
+  }), { status: "undirected", facilities: [self], direction: "" });
+});
+
 test("approaches to Seongsu and Yeouido use the side ahead of the train", () => {
   const cases = [
     ["성수", "2", "뚝섬", "건대입구", "4-4"],

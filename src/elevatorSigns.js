@@ -1,4 +1,4 @@
-import { directionNeighbor, stationId } from "./subwayNetwork.js";
+import { adjacentStations, directionNeighbor, stationId } from "./subwayNetwork.js";
 
 const normalize = value => String(value ?? "").replace(/\s+/gu, " ").trim();
 
@@ -42,17 +42,21 @@ export function elevatorSigns(facility, context = {}) {
     const printed = segmentDirection(segment);
     if (!printed) continue;
     const direction = directionNeighbor(station, line, printed);
+    // A provider can put a terminus, the current station, or even a stop on
+    // another line in this field. Keep its raw location visible, but do not
+    // turn it into a direction-matched train-door instruction.
+    if (station && line && !adjacentStations(station, line).includes(direction)) continue;
     const doors = segment.match(/\d+-\d+/gu) || [];
     const door = doors.length === 1 && /^(10|[1-9])-[1-4]$/u.test(doors[0]) ? doors[0] : "";
     signs.push({ direction, printed, door, segment });
   }
-  // An island lift may serve two directions. If the name matches either
-  // one, never copy its number onto the other side. Inconsistent primary
-  // positions keep both readings for display and never become a command.
+  // An island lift may serve two directions. If the equipment name differs
+  // from the installation-position field, retain the position field as
+  // printed and expose the name as a conflicting alternative. Neither may
+  // become a single-door command until reconciled.
   const preferred = nameDoor(facility?.name);
   if (preferred && signs[0]?.door && !signs.some(s => s.door === preferred)) {
-    signs[0].alternative = signs[0].door;
-    signs[0].door = preferred;
+    signs[0].alternative = preferred;
   }
   return signs;
 }

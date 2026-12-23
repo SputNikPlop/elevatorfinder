@@ -96,6 +96,10 @@ export function elevatorLocationParts(location, name, language = "ko", context =
     };
   }
   const [sign] = signs;
+  if (sign.alternative) {
+    const alternatives = [sign.door, sign.alternative].filter(Boolean).join(" / ");
+    return { label: signLabel(sign, context.line, language) + " " + alternatives, door: "" };
+  }
   if (!sign.door && /\d+-\d+/u.test(sign.segment)) return { label: placeLabel(text, language), door: "" };
   return { label: signLabel(sign, context.line, language), door: sign.door };
 }

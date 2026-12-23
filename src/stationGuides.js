@@ -2,7 +2,7 @@ import { englishDirection, locationLabel } from "./i18n/stationLocations.js";
 import { englishStationLabel, englishStationSearchNames, normalizeEnglishStation } from "../server/stationLabels.js";
 import directory from "./metroDirectory.json" with { type: "json" };
 import { normalizeStationName } from "./routeModel.js";
-import { directionNeighbor } from "./subwayNetwork.js";
+import { adjacentStations, directionNeighbor } from "./subwayNetwork.js";
 import { elevatorSigns } from "./elevatorSigns.js";
 import { directionGroups, facilityRole } from "./elevatorPresentation.js";
 import { selectDirectionalElevators } from "./elevatorDirection.js";
@@ -51,6 +51,7 @@ function directions(place,line,station) {
     const suffix="("+line+")";
     const label=printed.endsWith(suffix) ? printed.slice(0,-suffix.length).trim() : printed;
     const direction=directionNeighbor(station,line,label);
+    if (!adjacentStations(station,line).includes(direction)) return null;
     return {direction,car,number,door:car+"-"+number};
   });
   if (!parts.every(Boolean) || new Set(parts.map(p=>p.direction)).size !== parts.length) return [];
@@ -145,8 +146,12 @@ export function stationElevators(name, facilities = []) {
         if (!reading?.door) continue;
         const [car,number] = reading.door.split("-");
         const current = { direction:sign.direction, door:reading.door, car, number };
-        if (reading.alternative) current.conflict = true;
         const index = record.signs.findIndex(s=>s.direction===sign.direction);
+        const prior = index === -1 ? null : record.signs[index];
+        if (reading.alternative || (prior?.door && prior.door !== reading.door)) {
+          current.conflict = true;
+          current.alternative = reading.alternative || prior?.door;
+        }
         if (index === -1) record.signs.push(current);
         else record.signs[index] = current;
       }
@@ -268,5 +273,6 @@ export function liftLabel(lift, sign, language, t) {
   if (lift.exit) return t("guide.exit",{exit:lift.exit});
   const pair=sharedExits(lift.place);
   if (pair) return t(pair.near ? "diagram.nearPair" : "diagram.between",pair);
+  if (/방면/u.test(lift.place)) return t("elevator.directionUnverified");
   return locationLabel(lift.place,language);
 }

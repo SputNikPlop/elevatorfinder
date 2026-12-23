@@ -147,7 +147,7 @@ test("either elevator being out of service blocks the selected two-lift route",(
   }
   const cheonggu=find("청구|5");
   assert.equal(cheonggu.lifts[0].equipmentLine,"6");
-  assert.equal(roomStart(cheonggu.lifts,null,{nextStation:"신금호",toLine:"5"}).preferred.sign.door,"5-3");
+  assert.equal(roomStart(cheonggu.lifts,null,{nextStation:"신금호",toLine:"5"}).preferred?.sign,undefined);
 });
 
 test("the traveler alights, crosses the transfer floor and boards the second cabin without jumping",()=>{
@@ -314,8 +314,8 @@ test("every modeled path stays on a walkable deck and ends at its own room door"
       checkWalkway(model,route,route.approach,route.to,note);
     }
   }
-  assert.equal(full,84);
-  assert.ok(departures>=146);
+  assert.equal(full,83);
+  assert.ok(departures>=140);
 });
 
 test("the automatic camera clears the offices, lifts and gates on mapped walks",()=>{
