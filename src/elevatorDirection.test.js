@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { selectDirectionalElevators } from "./elevatorDirection.js";
+import { facilityPosition } from "./elevatorPresentation.js";
 
 const cityHall = [
   { name: "외부", location: "9번 출입구" },
@@ -17,6 +18,15 @@ test("boarding shows only the direction of the next station", () => {
     status: "matched",
     direction: "을지로입구",
     facilities: [{ name: "내부", location: "을지로입구 방면5-3" }],
+  });
+});
+
+test("a disputed door stays hidden after the platform is selected", () => {
+  const facility = { line: "6", name: "승강기)엘리베이터-약수(6) 내부2", location: "청구 방면4-4", section: "B2-B3" };
+  const selected = selectDirectionalElevators([facility], { station: "약수", line: "6", nextStation: "청구" });
+  assert.equal(selected.status, "matched");
+  assert.deepEqual(facilityPosition(selected.facilities[0], key => key), {
+    label: "승강장 엘리베이터 위치 확인 필요", door: "",
   });
 });
 

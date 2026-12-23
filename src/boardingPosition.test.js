@@ -60,3 +60,13 @@ test("public trip guide requires the live door to agree with the station invento
   assert.equal(boardingPosition(ride, verified, option).status, "candidate");
   assert.equal(boardingPosition(ride, changed, option).status, "conflict");
 });
+
+test("a rider-disputed Yaksu door cannot be recommended even when both feeds agree", () => {
+  const ride = leg(6, "버티고개", "약수");
+  const facility = lift("6", "청구 방면4-4", {
+    id: "yaksu-6-2", name: "승강기)엘리베이터-약수(6) 내부2", section: "B2-B3",
+  });
+  const position = boardingPosition(ride, data("약수", "6", facility), { requireSnapshotAgreement: true });
+  assert.notEqual(position.status, "candidate");
+  assert.deepEqual(position.doors, []);
+});

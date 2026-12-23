@@ -43,10 +43,10 @@ export function selectDirectionalElevators(facilities, context = {}) {
     if (!matches.length) return [];
     // Keep the full sign context when narrowing a shared lift. Re-parsing
     // a single side could incorrectly apply the opposite side's name door.
-    const retain = matches.some(s => s.alternative || s.printed !== s.direction)
+    const retain = matches.some(s => s.alternative || s.disputed || s.printed !== s.direction)
       || (signs.length > 1 && /\d+-\d+/u.test(facility.name));
     return [{
-      ...facility, location: matches.map(printedSign).join(", "),
+      ...facility, ...(station && { station }), location: matches.map(printedSign).join(", "),
       ...(retain && { directionSigns: matches }),
     }];
   });
