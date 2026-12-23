@@ -39,7 +39,7 @@ const ddp5 = report(
 );
 
 describe("rider-facing instructions", () => {
-  it("labels the arrival boarding number separately from the departure-station lift", () => {
+  it("shows only the arrival station elevator number for a direct trip", () => {
     const trip = {
       from: "약수", to: "고려대", transferData: {}, groundData: {},
       route: { legs: [leg("6호선", "약수", "청구", "신당", "동묘앞", "창신", "보문", "안암", "고려대")] },
@@ -54,13 +54,11 @@ describe("rider-facing instructions", () => {
     };
     const { container } = show(<TripGuide trip={trip} />, "ko");
     const departure = container.querySelector(".trip-guide-list > li:first-child");
-    const boarding = departure.querySelector(".trip-boarding-position");
-    const platform = departure.querySelector(".trip-platform");
-    expect(boarding).toHaveTextContent("고려대역 엘리베이터 가까운 승차 위치3-2");
-    expect(boarding).not.toHaveTextContent("4-4");
-    expect(platform).toHaveTextContent("약수역에서 6호선 승강장으로 가는 엘리베이터");
-    expect(platform).toHaveTextContent("4-4");
-    expect(boarding.compareDocumentPosition(platform) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const arrival = container.querySelector(".trip-guide-list > li:last-child");
+    expect(departure.querySelector(".trip-boarding-position")).toBeNull();
+    expect(arrival.querySelector(".trip-platform")).toHaveTextContent("3-2");
+    expect(departure.querySelector(".trip-platform")).toBeNull();
+    expect(container).not.toHaveTextContent("4-4");
   });
 
   it("gives a single Seongsu exit instruction beside its 3D station and adjusts the street summary", () => {
@@ -78,8 +76,13 @@ describe("rider-facing instructions", () => {
     const { container } = show(<TripGuide trip={trip} />);
     const arrival = container.querySelector(".trip-guide-list > li:last-child");
     const departure = container.querySelector(".trip-guide-list > li:first-child");
-    expect(departure.querySelector(".trip-boarding-position")).toHaveTextContent("6-1");
-    expect(departure.querySelector(".trip-platform")).not.toHaveTextContent("Board at 3-4");
+    expect(departure.querySelector(".trip-boarding-position")).toBeNull();
+    expect(departure.querySelector(".trip-platform")).toBeNull();
+    const transfer = container.querySelector(".trip-guide-list > li:nth-child(3)");
+    expect(transfer.querySelectorAll(".trip-platform")).toHaveLength(1);
+    expect(transfer.querySelector(".trip-platform")).toHaveTextContent("6-1");
+    expect(transfer.querySelector(".trip-boarding-position")).toBeNull();
+    expect(transfer).not.toHaveTextContent("3-2");
     expect(arrival.querySelector(".trip-platform")).toHaveTextContent("Toward Konkuk Univ. · Get off at 4-4");
     expect(arrival.querySelector(".trip-platform")).not.toHaveTextContent("7-1");
     expect(arrival.querySelector(".trip-platform")).toHaveTextContent("2F-3F");
@@ -92,7 +95,7 @@ describe("rider-facing instructions", () => {
     expect(screen.getByText("1 street-level elevator")).toBeVisible();
   });
 
-  it("leaves the elevator picker available if a journey sign cannot be matched", () => {
+  it("does not show a departure elevator when the arrival position is unknown", () => {
     const trip = {
       from: "사당", to: "신도림", groundData: {}, transferData: {},
       route: { legs: [leg("2호선", "사당", "낙성대", "대림", "신도림")] },
@@ -103,8 +106,9 @@ describe("rider-facing instructions", () => {
     };
     const { container } = show(<TripGuide trip={trip} />);
     const departure = container.querySelector(".trip-step");
-    expect(departure).toHaveTextContent("Direction unverified");
-    expect(departure.querySelector(".lift-picker select")).toBeVisible();
+    expect(departure.querySelector(".trip-boarding-position")).toBeNull();
+    expect(departure).not.toHaveTextContent("4-4");
+    expect(departure.querySelector(".lift-picker select")).toBeNull();
     expect(departure.querySelector(".trip-model-toggle")).toBeNull();
   });
 
