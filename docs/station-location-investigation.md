@@ -13,7 +13,7 @@ Automated check on 2026-12-23 UTC. This checked the **record associations and pr
 
 ## Why a user could see the wrong number
 
-1. The published version may still use the earlier station-to-station logic. That logic showed a lift at the **current boarding station** as a place to stand on the train. The corrected local branch places the platform lift location in the card for the **next alighting station**, using the arriving line and approach direction. This branch has not been published.
+1. The published version may still use the earlier station-to-station logic. That logic showed a lift at the **current boarding station** as a place to stand on the train. The corrected local branch shows the **next alighting station's** platform lift location in the boarding instruction, using the arriving line and approach direction. The same location appears in the arrival card. This branch has not been published.
 2. The official status feed sometimes disagrees with itself. For example, a 동대입구 row names `3-3` but places the lift at `3-1`. Previously the parser chose `3-3`. The saved installation inventory also says `3-1`. This shows a parser error; it does not establish the physical door without a station check.
 3. Some source direction labels are inconsistent with the line graph. A wrong-line or self-referential label could be interpreted as a direction. The app now excludes such labels from direction-based recommendations while retaining the source text for review.
 4. A live equipment row and the saved installation record can disagree even when the equipment match is unique. The trip guide now withholds a single recommended door unless both records agree. Disagreements and unmatched records require source or on-site resolution.
@@ -22,7 +22,7 @@ No evidence in this audit shows that the app deliberately chose a **random stati
 
 ### 약수 → 고려대 clarification
 
-The rider clarified that their dot-marked observation was at **고려대**, the arrival station. For this trip, `4-4` is the source-reported location of the **약수 Line 6 platform-access lift**; the source-reported arrival lift at 고려대 is `월곡 방면3-2`. The rider said the 고려대 lift was not at `4-4`. This does not establish whether the actual 고려대 location is `3-2`; the dot-marked position is not available in the project notes. The station-to-station trip screen now shows the platform elevator number inside the card for the station where the train leg ends: a transfer station or the final destination. It no longer shows a platform elevator number in the departure card or a 3D preview for that departing platform. Ground-level entrance information remains for reaching the starting station. The mistaken 약수 dispute flag was removed.
+The rider clarified that their dot-marked observation was at **고려대**, the arrival station. For this trip, `4-4` is the source-reported location of the **약수 Line 6 platform-access lift**; the source-reported arrival lift at 고려대 is `월곡 방면3-2`. The rider said the 고려대 lift was not at `4-4`. This does not establish whether the actual 고려대 location is `3-2`; the dot-marked position is not available in the project notes. The station-to-station trip screen now shows the next alighting station's platform elevator number while telling the rider which train to take. It also repeats the location in the card for that arrival station. It no longer shows the departing station's platform elevator number or 3D preview. Ground-level entrance information remains for reaching the starting station. The mistaken 약수 dispute flag was removed.
 
 ## How to repeat
 

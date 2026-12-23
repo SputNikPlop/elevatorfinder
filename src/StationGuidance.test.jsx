@@ -39,7 +39,7 @@ const ddp5 = report(
 );
 
 describe("rider-facing instructions", () => {
-  it("shows only the arrival station elevator number for a direct trip", () => {
+  it("shows the destination elevator while telling the rider which train to take", () => {
     const trip = {
       from: "약수", to: "고려대", transferData: {}, groundData: {},
       route: { legs: [leg("6호선", "약수", "청구", "신당", "동묘앞", "창신", "보문", "안암", "고려대")] },
@@ -54,8 +54,10 @@ describe("rider-facing instructions", () => {
     };
     const { container } = show(<TripGuide trip={trip} />, "ko");
     const departure = container.querySelector(".trip-guide-list > li:first-child");
+    const ride = container.querySelector(".trip-guide-list > li:nth-child(2)");
     const arrival = container.querySelector(".trip-guide-list > li:last-child");
     expect(departure.querySelector(".trip-boarding-position")).toBeNull();
+    expect(ride.querySelector(".trip-boarding-position")).toHaveTextContent("내릴 역 고려대역 · 엘리베이터 위치3-2");
     expect(arrival.querySelector(".trip-platform")).toHaveTextContent("3-2");
     expect(departure.querySelector(".trip-platform")).toBeNull();
     expect(container).not.toHaveTextContent("4-4");
@@ -78,11 +80,17 @@ describe("rider-facing instructions", () => {
     const departure = container.querySelector(".trip-guide-list > li:first-child");
     expect(departure.querySelector(".trip-boarding-position")).toBeNull();
     expect(departure.querySelector(".trip-platform")).toBeNull();
+    const firstRide = container.querySelector(".trip-guide-list > li:nth-child(2)");
+    expect(firstRide.querySelector(".trip-boarding-position")).toHaveTextContent("Dongdaemun History & Culture Park Station");
+    expect(firstRide.querySelector(".trip-boarding-position")).toHaveTextContent("6-1");
     const transfer = container.querySelector(".trip-guide-list > li:nth-child(3)");
     expect(transfer.querySelectorAll(".trip-platform")).toHaveLength(1);
     expect(transfer.querySelector(".trip-platform")).toHaveTextContent("6-1");
     expect(transfer.querySelector(".trip-boarding-position")).toBeNull();
     expect(transfer).not.toHaveTextContent("3-2");
+    const secondRide = container.querySelector(".trip-guide-list > li:nth-child(4)");
+    expect(secondRide.querySelector(".trip-boarding-position")).toHaveTextContent("Seongsu Station");
+    expect(secondRide.querySelector(".trip-boarding-position")).toHaveTextContent("Elevator door records conflict");
     expect(arrival.querySelector(".trip-platform")).toHaveTextContent("Toward Konkuk Univ. · Get off at 4-4");
     expect(arrival.querySelector(".trip-platform")).not.toHaveTextContent("7-1");
     expect(arrival.querySelector(".trip-platform")).toHaveTextContent("2F-3F");
@@ -106,7 +114,9 @@ describe("rider-facing instructions", () => {
     };
     const { container } = show(<TripGuide trip={trip} />);
     const departure = container.querySelector(".trip-step");
+    const ride = container.querySelector(".trip-guide-list > li:nth-child(2)");
     expect(departure.querySelector(".trip-boarding-position")).toBeNull();
+    expect(ride.querySelector(".trip-boarding-position")).toHaveTextContent("Elevator position at the arrival station could not be verified");
     expect(departure).not.toHaveTextContent("4-4");
     expect(departure.querySelector(".lift-picker select")).toBeNull();
     expect(departure.querySelector(".trip-model-toggle")).toBeNull();

@@ -27,6 +27,7 @@ import {
   transferKey,
 } from "./routeModel.js";
 import { stationTripOptions, groundElevators, hyehwaApproach, resolveStationQuery } from "./stationTripModel.js";
+import { boardingPosition } from "./boardingPosition.js";
 import FacilityRow from "./FacilityRow.jsx";
 import SuggestionInput from "./SuggestionInput.jsx";
 
@@ -230,6 +231,24 @@ function StreetDetails({ station, result }) {
   );
 }
 
+function ArrivalElevatorBeforeBoarding({ leg, elevatorData }) {
+  const { language, t } = useLanguage();
+  const position = boardingPosition(leg, elevatorData, { requireSnapshotAgreement: true });
+  const station = stationLabel(position.station, language, t);
+  return (
+    <div className="trip-boarding-position">
+      <strong>{t("stationTrip.boardingPosition", { station })}</strong>
+      {position.status === "candidate" ? (
+        <p>{t("stationTrip.boardingCandidate", { door: position.doors[0] })}</p>
+      ) : position.status === "multiple" ? (
+        <p>{t("stationTrip.boardingMultiple", { doors: position.doors.join(" / ") })}</p>
+      ) : (
+        <p>{t(position.status === "conflict" ? "stationTrip.boardingConflict" : "stationTrip.boardingUnknown")}</p>
+      )}
+    </div>
+  );
+}
+
 function TransferGuide({ transfer, elevatorData, movement }) {
   const { t, language } = useLanguage();
   const paths = Array.isArray(movement?.paths) ? movement.paths : [];
@@ -351,6 +370,7 @@ export function TripGuide({ trip, onRoute, busy }) {
               <li className="trip-step">
                 <span className="trip-step-type">{t("stationTrip.ride")}</span>
                 <h3>{t("stationTrip.rideLine", { line: lineLabel(line, language), direction: stationLabel(stops[1] || leg.end?.name, language, t) })}</h3>
+                <ArrivalElevatorBeforeBoarding leg={leg} elevatorData={elevatorData} />
                 <div className="trip-ride-overview">
                   <div className="trip-ride-stations">
                     <strong>{stationLabel(leg.start?.name, language, t)}</strong>
