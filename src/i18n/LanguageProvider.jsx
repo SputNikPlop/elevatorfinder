@@ -59,8 +59,8 @@ function readSavedLanguage() {
 
 export function detectInitialLanguage() {
   return (
-    detectBrowserLanguage() ??
     readSavedLanguage() ??
+    detectBrowserLanguage() ??
     readLanguage() ??
     DEFAULT_LANGUAGE
   );

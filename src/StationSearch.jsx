@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { findElevatorMovement, findSuggestions } from "./api/routeApi.js";
 import { normalizeStationName } from "./routeModel.js";
-import { isGroundExitFacility } from "./elevatorPresentation.js";
+import { FacilityGroup, stationGroups } from "./StationGuidance.jsx";
+import { guideStation, stationLabel } from "./stationGuides.js";
+import { planFor } from "./stationPlans.js";
+import { englishStationLabel } from "../server/stationLabels.js";
+import StationDirectory from "./StationDirectory.jsx";
+import HyehwaBriefing from "./HyehwaBriefing.jsx";
 import { useLanguage } from "./i18n/LanguageProvider.jsx";
 import { suggestionName } from "./i18n/messages.js";
-import FacilityRow from "./FacilityRow.jsx";
+import StationMap from "./StationMap.jsx";
 import SuggestionInput from "./SuggestionInput.jsx";
 
 const SAVED_STATIONS_KEY = "naeriljari-saved-stations-v1";
@@ -141,53 +146,27 @@ function groupByLine(facilities) {
   return [...groups].sort(([a], [b]) => compareLines(a, b));
 }
 
-function getEmptyMessageKey(result) {
+export function getEmptyMessageKey(result, known = true) {
   if (result?.status === "not_configured") return "station.notConfigured";
-  if (result?.sources?.seoul === "rejected") return "station.sourceUnavailable";
-  return "station.noData";
+  if (result?.status === "unavailable" || result?.sources?.seoul === "rejected") return "station.sourceUnavailable";
+  return known ? "station.noData" : "station.invalidName";
 }
 
-function facilityKey(facility, line, index, includeLocation) {
-  if (facility?.id != null) return facility.id;
-  const locationPart = includeLocation ? `-${facility?.location ?? ""}` : "";
-  return `${line}-${facility?.name ?? ""}${locationPart}-${index}`;
-}
-
-function LineFacilityGroups({ facilities, mode, t }) {
-  const grouped = groupByLine(facilities);
-
-  if (mode === "ground") {
-    return grouped.map(([line, items]) => (
-      <div className="station-ground-line" key={line || "unknown"}>
-        <strong>{t(line ? "line.title" : "line.unknown", { line })}</strong>
-        {items.map((facility, index) => (
-          <FacilityRow
-            key={facilityKey(facility, line, index, false)}
-            facility={facility}
-          />
+function LineFacilityGroups({ station, facilities }) {
+  const { t } = useLanguage();
+  return groupByLine(facilities).map(([line, rows]) => {
+    const groups = stationGroups(station, line, rows);
+    const title = t(line ? "line.title" : "line.unknown", { line });
+    return (
+      <section className="station-line" key={line || "unknown"} aria-label={title}>
+        <h3>{title} <span>{t("station.platformCount", { count: rows.length })}</span></h3>
+        {Object.entries(groups).map(([type, items]) => (
+          <FacilityGroup key={type} type={type} station={station} line={line} facilities={items} />
         ))}
-      </div>
-    ));
-  }
-
-  return grouped.map(([line, items]) => (
-    <section
-      className="station-line"
-      key={line || "unknown"}
-      aria-label={t(line ? "line.title" : "line.unknown", { line })}
-    >
-      <h3>
-        {t(line ? "line.platform" : "line.unknown", { line })}{" "}
-        <span>{t("station.platformCount", { count: items.length })}</span>
-      </h3>
-      {items.map((facility, index) => (
-        <FacilityRow
-          key={facilityKey(facility, line, index, true)}
-          facility={facility}
-        />
-      ))}
-    </section>
-  ));
+        <StationMap station={station} line={line} />
+      </section>
+    );
+  });
 }
 
 export default function StationSearch({ online }) {
@@ -243,6 +222,7 @@ export default function StationSearch({ online }) {
   async function search(event, savedEntry) {
     event?.preventDefault();
     if (!online || requestRef.current) return;
+    event?.currentTarget?.querySelector("input")?.blur();
 
     const controller = new AbortController();
     requestRef.current = controller;
@@ -263,13 +243,13 @@ export default function StationSearch({ online }) {
           : null;
 
       const effectiveStation = savedEntry ?? selectedStation ?? matchedFreeText;
-      const station = normalizeStationName(effectiveStation?.name ?? query);
+      const station = guideStation(effectiveStation?.name ?? query);
       if (!station) {
         setError("error.stationInput");
         return;
       }
 
-      const englishName = resolveEnglishName(effectiveStation, query);
+      const englishName = effectiveStation?.englishName || englishStationLabel(station) || resolveEnglishName(effectiveStation, query);
 
       if (matchedFreeText) {
         setSelectedStation(
@@ -278,7 +258,7 @@ export default function StationSearch({ online }) {
       }
 
       setResult(null);
-      setSearched({ name: station, englishName });
+      setSearched({ name: station, englishName, known: Boolean(effectiveStation || englishStationLabel(station) || planFor(station)) });
 
       const details = await findElevatorMovement(station, "", controller.signal);
       if (!controller.signal.aborted && online) {
@@ -286,7 +266,8 @@ export default function StationSearch({ online }) {
       }
     } catch (cause) {
       if (!controller.signal.aborted && online) {
-        setError(cause?.messageKey || "error.stationSearch");
+        setResult({ status: "unavailable", facilities: [] });
+        if (cause?.code === "invalid_station") setError("error.invalidStation");
       }
     } finally {
       if (requestRef.current === controller) {
@@ -297,8 +278,7 @@ export default function StationSearch({ online }) {
   }
 
   const facilities = Array.isArray(result?.facilities) ? result.facilities : [];
-  const platformFacilities = facilities.filter((facility) => !isGroundExitFacility(facility));
-  const exitFacilities = facilities.filter(isGroundExitFacility);
+  const hyehwa = searched?.name === "혜화" && stationGroups("혜화", "4", facilities);
   const isSaved = searched?.name
     ? savedStations.some((item) => item.name === searched.name)
     : false;
@@ -307,7 +287,7 @@ export default function StationSearch({ online }) {
   const stationHeading =
     language === "en" && resolvedSearchedEnglish
       ? resolvedSearchedEnglish
-      : t("station.title", { station: searched?.name ?? "" });
+      : stationLabel(searched?.name, language, t);
 
   return (
     <section className="station-search" aria-label={t("station.searchLabel")}>
@@ -330,11 +310,12 @@ export default function StationSearch({ online }) {
             onSuggestionsChange={(items) => {
               suggestionsRef.current = Array.isArray(items) ? items : [];
             }}
-            enabled={online && !selectedStation}
+            enabled={online && !selectedStation && !busy}
             placeholder={t("station.example")}
             enterKeyHint="search"
           />
-          <button className="search-button" type="submit" disabled={busy || !online}>
+          <button className="search-button" type="submit" disabled={busy || !online}
+            onMouseDown={event => event.preventDefault()}>
             {t(busy ? "station.searching" : "station.search")}
           </button>
         </div>
@@ -413,25 +394,19 @@ export default function StationSearch({ online }) {
             <span>{t("station.facilityCount", { count: facilities.length })}</span>
           </div>
 
+          {!facilities.length && <div className="station-no-data" role="status">
+            {t(getEmptyMessageKey(result, searched.known))}
+          </div>}
+          {hyehwa && <HyehwaBriefing streetFacilities={hyehwa.street} facilities={hyehwa.platform} />}
+          <StationDirectory key={searched.name} name={searched.name} paths={result.paths}
+            facilities={facilities} />
           {facilities.length > 0 ? (
             <>
-              <p className="station-results-help">{t("station.directionsHelp")}</p>
-              <LineFacilityGroups facilities={platformFacilities} mode="platform" t={t} />
+              <LineFacilityGroups station={searched.name} facilities={facilities} />
               <p className="station-source">{t("station.source")}</p>
             </>
           ) : (
-            <div className="station-no-data">{t(getEmptyMessageKey(result))}</div>
-          )}
-
-          {exitFacilities.length > 0 && (
-            <section className="station-ground">
-              <h3>
-                {t("elevator.ground")}{" "}
-                <span>{t("station.exitCount", { count: exitFacilities.length })}</span>
-              </h3>
-              <p>{t("station.groundHelp")}</p>
-              <LineFacilityGroups facilities={exitFacilities} mode="ground" t={t} />
-            </section>
+            <StationMap station={searched.name} line={Object.keys(planFor(searched.name)?.files || {})[0]} />
           )}
         </div>
       )}

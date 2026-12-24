@@ -1,0 +1,34 @@
+.room-search { max-width: 48rem; margin-inline: auto; }
+.room-filters {
+  display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: end; gap: .65rem;
+}
+.room-filters label { display: grid; gap: .4rem; font-weight: 650; }
+.room-filters input, .room-filters select {
+  min-width: 0; min-height: 48px; color: var(--ink); background: var(--surface);
+  padding: .65rem .75rem; border: 1px solid var(--line); border-radius: .65rem; font-size: 1rem; font-weight: 450;
+}
+.room-count, .room-list li { display: flex; gap: .65rem; justify-content: space-between; align-items: center; }
+.room-count { margin-top: .75rem; min-height: 44px; color: var(--muted); font-size: .9rem; }
+.room-count button { color: var(--accent); border: 0; background: none; padding: 0; font-weight: 600; }
+.room-list { padding: 0; margin: 0; list-style: none; }
+.room-list li { padding: 1.1rem 0; flex-wrap: wrap; border-block-start: 1px solid var(--line); }
+.room-list h2 { display: flex; gap: .6rem; font-size: 1.05rem; line-height: 1.35; align-items: baseline; margin: 0 0 .45rem; }
+.room-list h2 span { flex: none; font-size: .87rem; color: var(--accent); }
+.room-location { display: grid; gap: .3rem; font-size: .96rem; line-height: 1.4; }
+.room-location strong { font-weight: 500; }
+.room-location span, .room-source { font-size: .87rem; color: var(--muted); }
+.room-location .room-caution { color: #835014; }
+.room-more, .room-link {
+  display: inline-flex; align-items: center; justify-content: center; gap: .42rem;
+  color: var(--accent); background: var(--soft-green); border: 0; border-radius: .65rem;
+  font-size: .89rem; font-weight: 700; padding: .5rem .85rem; min-height: 44px;
+}
+.room-link:hover, .room-more:hover { background: #dbece3; }
+.room-more { width: 100%; }
+.metro-line .room-link { margin-top: .55rem; }
+@media (max-width: 629px) {
+  .room-filters { grid-template-columns: minmax(0,2fr) minmax(0,3fr); }
+  .room-filters label { grid-column: 1/-1; }
+  .room-filters select { padding-inline: .45rem; font-size: .92rem; }
+  .room-list li { align-items: start; flex-direction: column; }
+}

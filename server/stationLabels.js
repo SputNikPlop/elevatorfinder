@@ -21,8 +21,9 @@ export function englishStationSearchNames(station) {
 }
 
 export function kakaoStationEnglishLabel(document) {
-  if (document.category_group_code !== "SW8" || !/^서울(?:\s|특별시\s)/.test(document.address_name || "")) return undefined;
-  const match = document.place_name?.match(/^(.+)역\s+([1-8])호선$/);
+  if (document.category_group_code !== "SW8" ||
+    !/^(?:서울(?:특별시)?|경기(?:도)?|인천(?:광역시)?)\s/.test(document.address_name || "")) return undefined;
+  const match = document.place_name?.match(/^(.+)역\s+([1-9])호선$/);
   if (!match) return undefined;
   const [, station, line] = match;
   const label = englishStationLabel(station, line);

@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { hasKakaoMapKey, loadKakaoMaps } from "./api/kakaoMaps.js";
 import { findElevatorMovement, findPlace, findTransitRoutes, findTransferMovement } from "./api/routeApi.js";
-import { selectDirectionalElevators } from "./elevatorDirection.js";
-import { isGroundExitFacility } from "./elevatorPresentation.js";
-import { elevatorCoverage, elevatorStops, legPoints, minutes, normalizeStationName, routeTransfers, stopKey, subwayLine, transferKey } from "./routeModel.js";
+import { PlatformLocations } from "./StationGuidance.jsx";
+import { stationLabel } from "./stationGuides.js";
+import { directionLabel } from "./elevatorPresentation.js";
+import { groundElevators } from "./stationTripModel.js";
+import { lineLabel, elevatorCoverage, elevatorStops, legPoints, minutes, normalizeStationName, routeTransfers, stopKey, subwayLine, transferKey } from "./routeModel.js";
 import { demoElevatorData, demoPoints, demoRoutes, demoStationName } from "./demoRoute.js";
 import { LanguageProvider, useLanguage } from "./i18n/LanguageProvider.jsx";
 import { languages, suggestionName } from "./i18n/messages.js";
@@ -13,20 +15,47 @@ import InstallApp from "./InstallApp.jsx";
 import SuggestionInput from "./SuggestionInput.jsx";
 import StationSearch from "./StationSearch.jsx";
 import StationTrip from "./StationTrip.jsx";
+import NursingRooms from "./NursingRooms.jsx";
 import FacilityRow from "./FacilityRow.jsx";
 import TransferCard from "./TransferCard.jsx";
-import setupGuideUrl from "../SETUP.md?url";
 import "./navigation.css";
 
 const EMPTY_ROUTE_STATE = { routes: [], selected: 0, points: null, elevatorData: {}, transferData: {} };
+const INITIAL_SEARCH_UI = {
+  origin: "",
+  originPoint: null,
+  destination: "",
+  destinationPoint: null,
+  resultView: "steps",
+  busy: false,
+  locating: false,
+  error: "",
+  demo: false,
+};
+const SEARCH_MODES = [
+  { id: "station-trip", panelId: "station-trip-panel", labelKey: "stationTrip.tab", render: (online) => <StationTrip online={online} /> },
+  { id: "station", panelId: "station-search-panel", labelKey: "station.searchMode", render: (online) => <StationSearch online={online} /> },
+  { id: "rooms", panelId: "rooms-panel", labelKey: "rooms.title", render: () => <NursingRooms /> },
+  { id: "route", panelId: "route-search-panel", labelKey: "route.searchMode", render: null },
+];
+const CONTRIBUTORS = ["chococappucino", "imSlicedBread", "SputNikPlop"];
 const normFav = (value) => value.trim().replace(/\s+/g, " ").toLowerCase();
 
 function readJsonArray(key) {
-  try { const parsed = JSON.parse(localStorage.getItem(key)); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 
 function writeJson(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* in-memory fallback */ }
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Favorites remain in memory for the current session if storage fails.
+  }
 }
 
 function routeSummary(route) {
@@ -36,12 +65,6 @@ function routeSummary(route) {
     transfers: Number.isFinite(Number(route.transferCount)) ? Number(route.transferCount) : Math.max(0, legs.filter((leg) => leg.mode !== "WALK").length - 1),
     walk: walkSeconds ? minutes(walkSeconds) : 0,
   };
-}
-
-function resolveElevatorSummaryKey({ matched, unverified, hasFacilities }) {
-  if (matched) return "elevator.directionCount";
-  if (unverified) return "elevator.checkDirection";
-  return hasFacilities ? "elevator.undirectedCount" : "elevator.checkInfo";
 }
 
 async function fetchAccessibilityDetails(found, signal) {
@@ -68,7 +91,9 @@ function useFavorites() {
     }).map((item) => item.trim()).slice(0, 12);
   });
 
-  useEffect(() => { writeJson("naeriljari-places", favorites); }, [favorites]);
+  useEffect(() => {
+    writeJson("naeriljari-places", favorites);
+  }, [favorites]);
 
   const toggleFavorite = useCallback((rawPlace) => {
     const place = rawPlace.trim();
@@ -80,7 +105,7 @@ function useFavorites() {
   return { favorites, toggleFavorite };
 }
 
-function useRequestLifecycle({ setBusy, setLocating }) {
+function useRequestLifecycle({ patchUi }) {
   const routeRef = useRef(null);
   const locationRef = useRef(null);
   const mountedRef = useRef(true);
@@ -89,39 +114,56 @@ function useRequestLifecycle({ setBusy, setLocating }) {
     routeRef.current?.abort();
     routeRef.current = null;
     locationRef.current = null;
-    if (clearPending && mountedRef.current) { setBusy(false); setLocating(false); }
-  }, [setBusy, setLocating]);
+    if (clearPending && mountedRef.current) patchUi({ busy: false, locating: false });
+  }, [patchUi]);
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; cancelAll(); };
+    return () => {
+      mountedRef.current = false;
+      cancelAll();
+    };
   }, [cancelAll]);
 
   return useMemo(() => ({
     cancelAll,
     cancelLocation: () => { locationRef.current = null; },
-    startRoute: () => { routeRef.current?.abort(); return (routeRef.current = new AbortController()); },
+    startRoute: () => {
+      routeRef.current?.abort();
+      routeRef.current = new AbortController();
+      return routeRef.current;
+    },
     isRouteActive: (req) => mountedRef.current && !req.signal.aborted && routeRef.current === req,
-    finishRoute: (req) => { if (routeRef.current === req) { routeRef.current = null; if (mountedRef.current) setBusy(false); } },
-    startLocation: () => (locationRef.current = Symbol()),
+    finishRoute: (req) => {
+      if (routeRef.current === req) {
+        routeRef.current = null;
+        if (mountedRef.current) patchUi({ busy: false });
+      }
+    },
+    startLocation: () => {
+      locationRef.current = Symbol();
+      return locationRef.current;
+    },
     isLocationActive: (tok) => mountedRef.current && locationRef.current === tok,
-    finishLocation: (tok) => { if (locationRef.current === tok) { locationRef.current = null; if (mountedRef.current) setLocating(false); } },
-  }), [cancelAll, setBusy, setLocating]);
+    finishLocation: (tok) => {
+      if (locationRef.current === tok) {
+        locationRef.current = null;
+        if (mountedRef.current) patchUi({ locating: false });
+      }
+    },
+  }), [cancelAll, patchUi]);
 }
 
 function useRouteSearch({ online, t, language, demoButton }) {
-  const [origin, setOrigin] = useState("");
-  const [originPoint, setOriginPoint] = useState(null);
-  const [destination, setDestination] = useState("");
-  const [destinationPoint, setDestinationPoint] = useState(null);
+  const [ui, setUi] = useState(INITIAL_SEARCH_UI);
   const [routeState, setRouteState] = useState(EMPTY_ROUTE_STATE);
-  const [resultView, setResultView] = useState("steps");
-  const [busy, setBusy] = useState(false);
-  const [locating, setLocating] = useState(false);
-  const [error, setError] = useState("");
-  const [demo, setDemo] = useState(false);
 
-  const req = useRequestLifecycle({ setBusy, setLocating });
+  const patchUi = useCallback((patch) => setUi((prev) => ({ ...prev, ...patch })), []);
+  const patchRoute = useCallback((patch) => setRouteState((prev) => ({ ...prev, ...patch })), []);
+  const req = useRequestLifecycle({ patchUi });
+  const canCommit = useCallback((request) => online && req.isRouteActive(request), [online, req]);
+
+  const { origin, originPoint, destination, destinationPoint, resultView, busy, locating, error, demo } = ui;
   const { routes, selected, points, elevatorData, transferData } = routeState;
   const route = demo || online ? routes[selected] : null;
   const transfers = useMemo(() => routeTransfers(route), [route]);
@@ -134,57 +176,64 @@ function useRouteSearch({ online, t, language, demoButton }) {
   const transferExitIndexes = useMemo(() => new Set(transfers.map((item) => item.fromIndex)), [transfers]);
   const originLabel = demo ? t("demo.origin") : originPoint?.name ? suggestionName(originPoint, language) : origin || (originPoint ? t("route.currentLocation") : "");
   const destinationLabel = demo ? t("demo.destination") : destinationPoint ? suggestionName(destinationPoint, language) : destination;
-  const patchRoute = useCallback((patch) => setRouteState((prev) => ({ ...prev, ...patch })), []);
 
   useEffect(() => {
     if (online) return;
     req.cancelAll({ clearPending: true });
-    setError("");
+    patchUi({ error: "" });
     if (!demo) setRouteState(EMPTY_ROUTE_STATE);
-  }, [online, demo, req]);
+  }, [online, demo, req, patchUi]);
 
   function clearDemoForEdit() {
-    if (demo) { setDemo(false); setRouteState(EMPTY_ROUTE_STATE); }
+    if (!demo) return;
+    patchUi({ demo: false });
+    setRouteState(EMPTY_ROUTE_STATE);
   }
 
   function previewDemo() {
     req.cancelAll({ clearPending: true });
-    setError(""); setDemo(true); setOrigin(""); setDestination(""); setOriginPoint(null); setDestinationPoint(null);
+    patchUi({ error: "", demo: true, origin: "", destination: "", originPoint: null, destinationPoint: null, resultView: "steps" });
     setRouteState({ routes: demoRoutes, selected: 0, points: demoPoints, elevatorData: demoElevatorData, transferData: {} });
-    setResultView("steps");
   }
 
   function closeDemo() {
-    setDemo(false); setRouteState(EMPTY_ROUTE_STATE); setOrigin(""); setDestination("");
+    patchUi({ demo: false, origin: "", destination: "", originPoint: null, destinationPoint: null, error: "" });
+    setRouteState(EMPTY_ROUTE_STATE);
     requestAnimationFrame(() => demoButton.current?.focus());
   }
 
   function changeOrigin(name, point = null) {
-    clearDemoForEdit(); req.cancelLocation(); setLocating(false); setError(""); setOrigin(name); setOriginPoint(point);
+    clearDemoForEdit();
+    req.cancelLocation();
+    patchUi({ locating: false, error: "", origin: name, originPoint: point });
   }
 
   function changeDestination(name, point = null) {
-    clearDemoForEdit(); setError(""); setDestination(name); setDestinationPoint(point);
+    clearDemoForEdit();
+    patchUi({ error: "", destination: name, destinationPoint: point });
   }
 
   function useCurrentLocation() {
     if (!online) return;
-    clearDemoForEdit(); setError("");
-    if (!navigator.geolocation) { setError("error.locationUnsupported"); return; }
+    clearDemoForEdit();
+    if (!navigator.geolocation) {
+      patchUi({ error: "error.locationUnsupported" });
+      return;
+    }
     const token = req.startLocation();
-    setLocating(true);
+    patchUi({ error: "", locating: true });
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         const active = req.isLocationActive(token);
         req.finishLocation(token);
         if (!active || !online) return;
-        setOriginPoint({ lat: coords.latitude, lng: coords.longitude }); setOrigin("");
+        patchUi({ originPoint: { lat: coords.latitude, lng: coords.longitude }, origin: "" });
       },
       () => {
         const active = req.isLocationActive(token);
         req.finishLocation(token);
         if (!active || !online) return;
-        setError("error.locationFailed");
+        patchUi({ error: "error.locationFailed" });
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
@@ -193,26 +242,40 @@ function useRouteSearch({ online, t, language, demoButton }) {
   async function search(event) {
     event.preventDefault();
     if (!online) return;
-    if ((!originPoint && !origin.trim()) || !destination.trim()) { setError("error.routeInput"); return; }
+    const trimmedOrigin = origin.trim();
+    const trimmedDestination = destination.trim();
+    if ((!originPoint && !trimmedOrigin) || !trimmedDestination) {
+      patchUi({ error: "error.routeInput" });
+      return;
+    }
 
     const request = req.startRoute();
     const { signal } = request;
-    setError(""); setDemo(false); setRouteState(EMPTY_ROUTE_STATE); setBusy(true);
+    patchUi({ error: "", demo: false, busy: true });
+    setRouteState(EMPTY_ROUTE_STATE);
 
     try {
-      const [start, end] = await Promise.all([originPoint || findPlace(origin.trim(), signal), destinationPoint || findPlace(destination.trim(), signal)]);
+      const [start, end] = await Promise.all([
+        originPoint || findPlace(trimmedOrigin, signal),
+        destinationPoint || findPlace(trimmedDestination, signal),
+      ]);
       const found = await findTransitRoutes(start, end, signal);
-      if (!req.isRouteActive(request) || !online) return;
-      if (!Array.isArray(found) || found.length === 0) { setError("error.noRoutes"); return; }
+      if (!canCommit(request)) return;
+      if (!Array.isArray(found) || found.length === 0) {
+        patchUi({ error: "error.noRoutes" });
+        return;
+      }
 
       patchRoute({ points: { start, end }, routes: found, selected: 0 });
-      setResultView("steps");
+      patchUi({ resultView: "steps" });
 
       const details = await fetchAccessibilityDetails(found, signal);
-      if (!req.isRouteActive(request) || !online) return;
+      if (!canCommit(request)) return;
       patchRoute(details);
     } catch (cause) {
-      if (!signal.aborted && cause?.name !== "AbortError" && online && req.isRouteActive(request)) setError(cause?.messageKey || "error.routeSearch");
+      if (!signal.aborted && cause?.name !== "AbortError" && canCommit(request)) {
+        patchUi({ error: cause?.messageKey || "error.routeSearch" });
+      }
     } finally {
       req.finishRoute(request);
     }
@@ -221,7 +284,8 @@ function useRouteSearch({ online, t, language, demoButton }) {
   return {
     origin, destination, routes, selected, points, elevatorData, transferData, route,
     transferByAfterIndex, transferEntryIndexes, transferExitIndexes, originLabel, destinationLabel,
-    resultView, setResultView, busy, locating, error, demo, patchRoute,
+    resultView, setResultView: (view) => patchUi({ resultView: view }),
+    busy, locating, error, demo, patchRoute,
     previewDemo, closeDemo, changeOrigin, changeDestination, useCurrentLocation, search,
   };
 }
@@ -230,7 +294,12 @@ function Header() {
   const { language, setLanguage, t } = useLanguage();
   return <header className="site-header">
     <div className="header-content">
-      <div className="brand-mark" aria-hidden="true">↥</div>
+      <div className="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="2" width="18" height="20" rx="2" />
+          <path d="M12 2v20M7.5 9V5m-2 2 2-2 2 2M16.5 15v4m-2-2 2 2 2-2" />
+        </svg>
+      </div>
       <div className="brand-name">{t("app.brand")}<span aria-hidden="true">.</span></div>
       <div className="header-tools">
         <InstallApp />
@@ -328,7 +397,7 @@ function RouteMap({ route, start, end, demo }) {
     const to = `${encodeURIComponent(end.name || t("route.destination"))},${end.lat},${end.lng}`;
     return <div className="map-unavailable">
       <div>
-        <p>{t(mapError ? "route.mapError" : "route.mapNeedsKey", { origin: window.location.origin })}</p>
+        <p>{t(mapError ? "route.mapError" : "route.mapNeedsKey")}</p>
         <a href={`https://map.kakao.com/link/by/traffic/${from}/${to}`} target="_blank" rel="noreferrer">{t("route.openKakaoMap")}</a>
       </div>
     </div>;
@@ -344,77 +413,62 @@ function RouteMap({ route, start, end, demo }) {
 }
 
 function ElevatorNote({ stop, data, role, demo }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const details = data[stopKey(stop.name, stop.line)];
-  const facilities = details?.facilities || [];
-  const groundExits = facilities.filter(isGroundExitFacility);
-  const selected = selectDirectionalElevators(facilities.filter((f) => !isGroundExitFacility(f)), stop);
-  const visibleFacilities = selected.facilities;
-  const station = demo ? demoStationName(stop.name, t) : stop.name;
-  const { direction, status } = selected;
-  const matched = status === "matched";
-  const unverified = status === "unverified";
-  const summaryKey = resolveElevatorSummaryKey({ matched, unverified, hasFacilities: visibleFacilities.length > 0 });
-
-  const groundContent = groundExits.length > 0 && <div className="ground-elevator">
-    <strong>{t("elevator.ground")}</strong>
-    <p>{t("elevator.groundHelp")}</p>
-    {groundExits.map((facility, i) => <FacilityRow facility={facility} key={facility.id || `${i}-${facility.name}`} />)}
+  const exits = groundElevators(details);
+  const station = demo ? demoStationName(stop.name, t) : directionLabel(stop.name, stop.line, language);
+  const ground = exits.length > 0 && <div className="ground-elevator">
+    <strong>{t("station.role.street")}</strong>
+    {exits.map((facility, index) => <FacilityRow facility={facility} key={index} />)}
   </div>;
-  const platformContent = <div className="platform-elevator">
-    <strong className="platform-label">{t(role === "entry" ? "elevator.enterPlatform" : "elevator.leavePlatform")}</strong>
-    {visibleFacilities.length > 0 && <div className="seoul-facilities">
-      {!demo && <p className="source-label">{t(matched ? "elevator.directionSource" : "elevator.undirectedSource", { direction })}</p>}
-      {visibleFacilities.map((facility, i) => <FacilityRow facility={facility} key={facility.id || `${i}-${facility.name}`} />)}
-    </div>}
-    {unverified && <p>{t("elevator.directionUnverified")}</p>}
-    {!visibleFacilities.length && !unverified && <p>{t("elevator.stationUnverified")}</p>}
-    {details?.sources?.seoul === "rejected" && <p className="source-warning">{t("elevator.sourceUnavailable")}</p>}
-  </div>;
-
-  return <div className={`elevator-note ${visibleFacilities.length || groundExits.length ? "has-data" : ""}`}>
+  return <div className={details?.facilities?.length ? "elevator-note has-data" : "elevator-note"}>
     <div className="elevator-heading">
       <span className="lift-glyph" aria-hidden="true">↥</span>
-      <span>
-        <strong>{t(role === "entry" ? "elevator.boardAt" : "elevator.exitAt", { station })}</strong>
-        <small>{t(summaryKey, { direction, count: visibleFacilities.length })}</small>
-      </span>
+      <strong>{t(role === "entry" ? "elevator.boardAt" : "elevator.exitAt", {
+        station: station.replace(/ Station$/u, ""),
+      })}</strong>
     </div>
     <div className="elevator-detail">
-      {role === "entry" && groundContent}
-      {platformContent}
-      {role === "exit" && groundContent}
+      {role === "entry" && ground}
+      <PlatformLocations station={stop.name} line={stop.line} result={details} role={role}
+        nextStation={stop.nextStation} previousStation={stop.previousStation} />
+      {role === "exit" && ground}
     </div>
   </div>;
 }
 
-function routePointName(point, fallback, t, demo) {
+function routePointName(point, fallback, t, demo, language) {
   if (point?.nameKey) return t(point.nameKey);
   if (point?.nameRole) return t(`route.${point.nameRole}`);
   if (!point?.name) return t(fallback);
-  return demo ? t("station.title", { station: demoStationName(point.name, t) }) : point.name;
+  if (demo) return t("station.title", { station: demoStationName(point.name, t) });
+  if (language !== "en") return point.name;
+  const station = normalizeStationName(point.name);
+  const label = directionLabel(station, "", language);
+  return label === station ? point.name : stationLabel(station, language, t);
 }
 
 function LegCard({ leg, elevatorData, demo, hideEntry = false, hideExit = false }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const isRail = leg.mode === "SUBWAY";
   const isBus = leg.mode === "BUS";
   const line = isRail ? subwayLine(leg) : "";
-  const numberedLine = line && (!leg.route || /^\d+호선$/.test(leg.route));
-  const title = isRail ? (numberedLine ? t("line.title", { line }) : leg.route || t("route.subway")) : isBus ? leg.route || t("route.bus") : t("route.walking");
+  const title = isRail ? (line ? lineLabel(line, language) : leg.route || t("route.subway"))
+    : isBus ? leg.route || t("route.bus") : t("route.walking");
   const rideStops = leg.stops || [];
-  const stops = isRail ? [leg.start, leg.end].map((point, i) => ({
+  const stops = isRail ? [leg.start, leg.end].map((point, index) => ({
     name: normalizeStationName(point?.name), line,
-    nextStation: i === 0 ? rideStops[1] : "",
-    previousStation: i === 1 ? rideStops.at(-2) : "",
-  })).filter((p) => p.name) : [];
-  const start = routePointName(leg.start, isBus ? "route.boardBus" : "route.startPoint", t, demo);
-  const end = routePointName(leg.end, isBus ? "route.exitBus" : "route.nextPoint", t, demo);
-
+    nextStation: index === 0 ? rideStops[1] || leg.end?.name : "",
+    previousStation: index === 1 ? rideStops.at(-2) || leg.start?.name : "",
+  })).filter((point) => point.name) : [];
+  const start = routePointName(leg.start, isBus ? "route.boardBus" : "route.startPoint", t, demo, language);
+  const end = routePointName(leg.end, isBus ? "route.exitBus" : "route.nextPoint", t, demo, language);
+  const detail = isBus ? `${start} → ${end}`
+    : start === end ? t("route.walkTransfer", { station: start }) : t("route.walkBetween", { start, end });
   return <article className={`leg-card mode-${(leg.mode || "other").toLowerCase()}`}>
     <div className="leg-body">
       <div className="leg-top"><strong>{title}</strong><span>{t("route.duration", { minutes: minutes(leg.sectionTime) })}</span></div>
-      {!isRail && <p>{isBus ? `${start} → ${end}` : t("route.walkBetween", { start, end })}</p>}
+      {!isRail && <p>{detail}</p>}
       {isRail && stops[0] && !hideEntry && <ElevatorNote stop={stops[0]} data={elevatorData} role="entry" demo={demo} />}
       {isRail && <div className="train-ride"><span aria-hidden="true">→</span><span>{t("route.rideSubway")}</span></div>}
       {isRail && stops[1] && !hideExit && <ElevatorNote stop={stops[1]} data={elevatorData} role="exit" demo={demo} />}
@@ -435,14 +489,20 @@ function App() {
 
   const trimmedDest = rs.destination.trim();
   const isFavorite = Boolean(trimmedDest) && favorites.some((item) => normFav(item) === normFav(trimmedDest));
+  const placeFields = [
+    { id: "route-origin", label: t("route.origin"), value: rs.originLabel, onChange: rs.changeOrigin, point: rs.originPoint, placeholder: t("route.originPlaceholder"), enterKeyHint: "next" },
+    { id: "route-destination", label: t("route.destination"), value: rs.destinationLabel, onChange: rs.changeDestination, point: rs.destinationPoint, placeholder: t("route.destinationPlaceholder"), enterKeyHint: "search" },
+  ];
 
   return <div className="app-shell">
     <Header />
     <main>
       <nav className="search-mode" aria-label={t("search.mode")}>
-        <button type="button" aria-pressed={searchMode === "station-trip"} aria-controls="station-trip-panel" onClick={() => setSearchMode("station-trip")}>{t("stationTrip.tab")}</button>
-        <button type="button" aria-pressed={searchMode === "station"} aria-controls="station-search-panel" onClick={() => setSearchMode("station")}>{t("station.searchMode")}</button>
-        <button type="button" aria-pressed={searchMode === "route"} aria-controls="route-search-panel" onClick={() => setSearchMode("route")}>{t("route.searchMode")}</button>
+        {SEARCH_MODES.map((mode) => (
+          <button key={mode.id} type="button" aria-pressed={searchMode === mode.id} aria-controls={mode.panelId} onClick={() => setSearchMode(mode.id)}>
+            {t(mode.labelKey)}
+          </button>
+        ))}
       </nav>
       <div role="status" className={online ? "visually-hidden" : "offline-notice"}>{!online && t(pagesPreview ? "app.pagesPreview" : "app.offline")}</div>
       <div id="route-search-panel" hidden={searchMode !== "route"}>
@@ -450,14 +510,20 @@ function App() {
           <form className="search-card" onSubmit={rs.search}>
             <h1>{t("route.searchMode")}</h1>
             <div className="input-stack">
-              <div className="place-field">
-                <label htmlFor="route-origin">{t("route.origin")}</label>
-                <SuggestionInput id="route-origin" value={rs.originLabel} onChange={rs.changeOrigin} onSelect={(place) => rs.changeOrigin(place.name, place)} enabled={online && searchMode === "route" && !rs.demo && !rs.originPoint} placeholder={t("route.originPlaceholder")} enterKeyHint="next" />
-              </div>
-              <div className="place-field">
-                <label htmlFor="route-destination">{t("route.destination")}</label>
-                <SuggestionInput id="route-destination" value={rs.destinationLabel} onChange={rs.changeDestination} onSelect={(place) => rs.changeDestination(place.name, place)} enabled={online && searchMode === "route" && !rs.demo && !rs.destinationPoint} placeholder={t("route.destinationPlaceholder")} enterKeyHint="search" />
-              </div>
+              {placeFields.map((field) => (
+                <div className="place-field" key={field.id}>
+                  <label htmlFor={field.id}>{field.label}</label>
+                  <SuggestionInput
+                    id={field.id}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onSelect={(place) => field.onChange(place.name, place)}
+                    enabled={online && searchMode === "route" && !rs.demo && !field.point}
+                    placeholder={field.placeholder}
+                    enterKeyHint={field.enterKeyHint}
+                  />
+                </div>
+              ))}
             </div>
             <div className="form-actions">
               <button type="button" className="location-button" onClick={rs.useCurrentLocation} disabled={rs.locating || !online}>
@@ -484,7 +550,7 @@ function App() {
             {!rs.route && <button ref={demoButton} className="demo-button" type="button" onClick={rs.previewDemo} disabled={rs.busy}>{t("demo.open")} <span aria-hidden="true">↗</span></button>}
           </div>
         </div>
-        {rs.error && online && <div className="error-box" role="alert">{t(rs.error)}{rs.error === "error.kakaoNotConfigured" && <> <a href={setupGuideUrl} target="_blank" rel="noreferrer">{t("route.setupLink")} ↗</a></>}</div>}
+        {rs.error && online && <div className="error-box" role="alert">{t(rs.error)}</div>}
         {rs.route && rs.points && <section className="results" id="route-results" aria-labelledby="route-results-heading">
           {rs.demo && <div className="demo-banner">
             <div><strong>{t("demo.banner")}</strong><span>{t("demo.description")}</span></div>
@@ -503,14 +569,17 @@ function App() {
             {rs.routes.map((option, index) => {
               const summary = routeSummary(option);
               const coverage = elevatorCoverage(option, rs.elevatorData);
-              const optionTransfers = routeTransfers(option);
-              const stations = optionTransfers.map(({ station }) => t("station.title", { station: rs.demo ? demoStationName(station, t) : station }));
-              return <button type="button" aria-pressed={index === rs.selected} className="route-option" key={option.id || index} onClick={() => { if (index !== rs.selected) rs.setResultView("steps"); rs.patchRoute({ selected: index }); }}>
+              const stations = routeTransfers(option).map(({ station }) => rs.demo
+                ? t("station.title", { station: demoStationName(station, t) }) : stationLabel(station, language, t));
+              return <button type="button" aria-pressed={index === rs.selected} className="route-option" key={option.id || index} onClick={() => {
+                if (index !== rs.selected) rs.setResultView("steps");
+                rs.patchRoute({ selected: index });
+              }}>
                 <small>{t("route.option", { number: index + 1 })}</small>
                 <strong>{t("route.duration", { minutes: minutes(option.totalTime) })}</strong>
                 <span>{t("route.optionDetails", summary, summary.transfers)}</span>
                 {stations.length > 0 && <span className="transfer-route-label">{t("route.transferStations", { stations: stations.join(" · ") })}</span>}
-                <span className="coverage">{t("route.coverage", coverage)}</span>
+                <span className="coverage">{rs.busy ? t("station.checking") : t("route.coverage", coverage)}</span>
               </button>;
             })}
           </div>
@@ -540,28 +609,47 @@ function App() {
           </div>
         </section>}
       </div>
-      <div id="station-search-panel" hidden={searchMode !== "station"}>{searchMode === "station" && <StationSearch online={online} />}</div>
-      <div id="station-trip-panel" hidden={searchMode !== "station-trip"}>{searchMode === "station-trip" && <StationTrip online={online} />}</div>
+      {SEARCH_MODES.filter((mode) => mode.render).map((mode) => (
+        <div id={mode.panelId} key={mode.id} hidden={searchMode !== mode.id}>
+          {searchMode === mode.id && mode.render(online)}
+        </div>
+      ))}
     </main>
     <footer>
       {t("app.footer")}
+      <div className="contributors">
+        {t("app.contributors")}{" "}
+        {CONTRIBUTORS.map((name, index) => (
+          <span key={name}>
+            {index > 0 && " · "}
+            <a href={`https://github.com/${name}`} target="_blank" rel="noreferrer">{name}</a>
+          </span>
+        ))}
+      </div>
       <div>
         <a href="https://data.seoul.go.kr/dataList/OA-2751/F/1/datasetView.do" target="_blank" rel="noreferrer">{t("suggestions.stationSource")}</a>
-        {" · "}
-        <a href="https://www.data.go.kr/data/15085270/fileData.do" target="_blank" rel="noreferrer">{t("suggestions.tollgateSource")}</a>
       </div>
     </footer>
   </div>;
 }
 
-createRoot(document.getElementById("root")).render(<LanguageProvider><App /></LanguageProvider>);
+// Vite can re-evaluate this entry when station labels change during development.
+const root = import.meta.hot?.data.root ?? createRoot(document.getElementById("root"));
+if (import.meta.hot) import.meta.hot.data.root = root;
+root.render(<LanguageProvider><App /></LanguageProvider>);
 
 if (import.meta.env.PROD && window.isSecureContext && "serviceWorker" in navigator) {
-  let refreshing = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!refreshing) { refreshing = true; window.location.reload(); } });
+  // The first install already has the current shell. Reloading as the worker
+  // claims this tab would discard a search or waypoint opened during startup.
+  let controller = navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    const next = navigator.serviceWorker.controller;
+    if (controller && next && controller !== next) window.location.reload();
+    controller = next;
+  });
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: "none" }).catch((err) => {
-      console.warn("ElevatorFinder could not prepare offline access.", err);
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: "none" }).catch((error) => {
+      console.warn("Elego could not prepare offline access.", error);
     });
   }, { once: true });
 }

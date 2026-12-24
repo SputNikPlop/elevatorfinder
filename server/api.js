@@ -1,4 +1,4 @@
-import { createSeoulElevatorClient } from "./seoulElevators.js";
+import { createSeoulElevatorClient, suggestStations } from "./seoulElevators.js";
 import { normalizeKakaoRoutes } from "./kakaoRoutes.js";
 import { kakaoStationEnglishLabel } from "./stationLabels.js";
 import tollgateNames from "./tollgateNames.js";
@@ -212,7 +212,7 @@ export function createApiHandler({ kakaoRestKey, kricKey, seoulKey }) {
     const url = new URL(request.url, "http://localhost");
     try {
       if (url.pathname === "/routes" && request.method === "POST") {
-        if (!configured(kakaoRestKey)) return sendError(response, 503, "kakao_not_configured", "KAKAO_REST_API_KEY를 .env.local에 넣어 주세요.");
+        if (!configured(kakaoRestKey)) return sendError(response, 503, "kakao_not_configured", "지금은 장소와 경로를 검색할 수 없어요. 잠시 후 다시 시도해 주세요.");
         const { start, end } = await readJson(request);
         if (!validPoint(start) || !validPoint(end)) return sendError(response, 400, "invalid_route_points", "출발지와 도착지 좌표를 확인해 주세요.");
         const payload = await kakaoGet("routing/publictraffic", {
@@ -225,7 +225,7 @@ export function createApiHandler({ kakaoRestKey, kricKey, seoulKey }) {
       }
 
       if (url.pathname === "/place" && request.method === "GET") {
-        if (!configured(kakaoRestKey)) return sendError(response, 503, "kakao_not_configured", "KAKAO_REST_API_KEY를 .env.local에 넣어 주세요.");
+        if (!configured(kakaoRestKey)) return sendError(response, 503, "kakao_not_configured", "지금은 장소와 경로를 검색할 수 없어요. 잠시 후 다시 시도해 주세요.");
         const query = String(url.searchParams.get("query") || "").trim();
         if (!query || query.length > 80) return sendError(response, 400, "invalid_place", "주소 또는 장소 이름을 확인해 주세요.");
         const place = await kakaoPlace(query, kakaoRestKey);
@@ -239,13 +239,16 @@ export function createApiHandler({ kakaoRestKey, kricKey, seoulKey }) {
         if (query.length < 2 || query.length > (station ? 30 : 80)) {
           return sendError(response, 400, "invalid_place", "검색어를 확인해 주세요.");
         }
-        if (station) return sendJson(response, 200, { suggestions: await seoulElevators?.suggest(query) || [] });
-        if (!configured(kakaoRestKey)) return sendError(response, 503, "kakao_not_configured", "KAKAO_REST_API_KEY를 .env.local에 넣어 주세요.");
+        if (station) {
+          const suggestions = await seoulElevators?.suggest(query).catch(() => null);
+          return sendJson(response, 200, { suggestions: suggestions ?? suggestStations(null, query) });
+        }
+        if (!configured(kakaoRestKey)) return sendError(response, 503, "kakao_not_configured", "지금은 장소와 경로를 검색할 수 없어요. 잠시 후 다시 시도해 주세요.");
         return sendJson(response, 200, { suggestions: await kakaoPlaceSuggestions(query, kakaoRestKey) });
       }
 
       if (url.pathname === "/station" && request.method === "GET") {
-        if (!configured(kricKey)) return sendJson(response, 503, { error: "KRIC_API_KEY를 .env.local에 넣어 주세요." });
+        if (!configured(kricKey)) return sendJson(response, 503, { error: "지금은 역 위치를 확인할 수 없어요. 잠시 후 다시 시도해 주세요." });
         const name = normalizedName(url.searchParams.get("name"));
         if (!name || name.length > 30) return sendJson(response, 400, { error: "역 이름을 확인해 주세요." });
         const station = await lookupStation(name, url.searchParams.get("line") || "", kricKey);
