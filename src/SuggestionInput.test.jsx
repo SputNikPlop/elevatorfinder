@@ -170,7 +170,7 @@ describe("SuggestionInput", () => {
     expect(newOptions[0]).toHaveAttribute("aria-selected", "false");
   });
 
-  it("notifies onSuggestionsChange when results load and clear", async () => {
+  it("keeps parent suggestions when the list is dismissed", async () => {
     findSuggestions.mockResolvedValue(MOCK_ITEMS);
     const onSuggestionsChange = vi.fn();
     renderInput({ value: "Station", onSuggestionsChange });
@@ -184,10 +184,11 @@ describe("SuggestionInput", () => {
     expect(onSuggestionsChange).toHaveBeenLastCalledWith(MOCK_ITEMS);
 
     fireEvent.keyDown(input, { key: "Escape" });
-    expect(onSuggestionsChange).toHaveBeenLastCalledWith([]);
+    expect(onSuggestionsChange).toHaveBeenLastCalledWith(MOCK_ITEMS);
+    expect(input).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("clears suggestions on Enter without an active option", async () => {
+  it("keeps parent suggestions on Enter without an active option", async () => {
     findSuggestions.mockResolvedValue(MOCK_ITEMS);
     const onSelect = vi.fn();
     const onSuggestionsChange = vi.fn();
@@ -202,18 +203,26 @@ describe("SuggestionInput", () => {
 
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onSelect).not.toHaveBeenCalled();
-    expect(onSuggestionsChange).toHaveBeenLastCalledWith([]);
+    expect(onSuggestionsChange).toHaveBeenLastCalledWith(MOCK_ITEMS);
+    expect(input).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("ignores ArrowDown while closed", () => {
+  it("reopens loaded suggestions with ArrowDown after Escape", async () => {
     findSuggestions.mockResolvedValue(MOCK_ITEMS);
     renderInput({ value: "Station" });
 
     const input = screen.getByRole("combobox");
+    fireEvent.focus(input);
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input).toHaveAttribute("aria-expanded", "false");
+
     fireEvent.keyDown(input, { key: "ArrowDown" });
 
-    expect(input).toHaveAttribute("aria-expanded", "false");
-    expect(input).not.toHaveAttribute("aria-activedescendant");
-    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    expect(input).toHaveAttribute("aria-activedescendant", "origin-suggestions-0");
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
   });
 });
